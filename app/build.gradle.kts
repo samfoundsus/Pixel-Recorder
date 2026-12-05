@@ -15,7 +15,7 @@ android {
   compileSdk = 35
 
   defaultConfig {
-    applicationId = "com.aistudio.pixelrecorder.voxrec"
+    applicationId = "com.samfoundsus.voicerecorder"
     minSdk = 24
     targetSdk = 34
     versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 3
