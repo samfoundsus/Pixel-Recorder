@@ -129,7 +129,6 @@ fun SettingsScreen(
     val bitrate by settingsManager.bitrate.collectAsStateWithLifecycle()
     val audioSource by settingsManager.audioSource.collectAsStateWithLifecycle()
     val transcriptionLanguage by settingsManager.transcriptionLanguage.collectAsStateWithLifecycle()
-    val speakerLabelsEnabled by settingsManager.speakerLabelsEnabled.collectAsStateWithLifecycle()
     val autoTranscriptionEnabled by settingsManager.autoTranscriptionEnabled.collectAsStateWithLifecycle()
     val skipForwardSec by settingsManager.skipForwardSec.collectAsStateWithLifecycle()
     val skipBackwardSec by settingsManager.skipBackwardSec.collectAsStateWithLifecycle()
@@ -261,18 +260,9 @@ fun SettingsScreen(
                     )
                     SettingsDivider()
                     SettingsSwitchRow(
-                        icon = Icons.Outlined.People,
-                        title = "Speaker labels",
-                        subtitle = "Identify and label distinct speakers (Speaker 1, Speaker 2)",
-                        checked = speakerLabelsEnabled,
-                        onCheckedChange = { settingsManager.setSpeakerLabelsEnabled(it) },
-                        testTag = "setting_speaker_labels_switch"
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
                         icon = Icons.Outlined.RecordVoiceOver,
                         title = "Automatic transcription",
-                        subtitle = "Transcribe speech automatically during recordings",
+                        subtitle = "Transcribe recordings automatically after saving",
                         checked = autoTranscriptionEnabled,
                         onCheckedChange = { settingsManager.setAutoTranscriptionEnabled(it) },
                         testTag = "setting_auto_transcription_switch"
@@ -381,7 +371,7 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Pixel Recorder • High Fidelity Voice & Transcripts",
+                        text = "Recorder • High Fidelity Voice & Transcripts",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )

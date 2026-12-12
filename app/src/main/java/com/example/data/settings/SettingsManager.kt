@@ -175,11 +175,29 @@ class SettingsManager(private val context: Context) {
 
                     val newDoc = parentDoc.createFile(mimeType, targetFileName)
                     if (newDoc != null) {
-                        context.contentResolver.openOutputStream(newDoc.uri)?.use { outStream ->
-                            sourceFile.inputStream().use { inStream ->
-                                inStream.copyTo(outStream)
+                        val wroteViaPfd = try {
+                            context.contentResolver.openFileDescriptor(newDoc.uri, "w")?.use { pfd ->
+                                java.io.FileOutputStream(pfd.fileDescriptor).use { outStream ->
+                                    sourceFile.inputStream().use { inStream ->
+                                        inStream.copyTo(outStream)
+                                    }
+                                    outStream.flush()
+                                    try {
+                                        pfd.fileDescriptor.sync()
+                                    } catch (_: Exception) {}
+                                }
+                                true
+                            } ?: false
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (!wroteViaPfd) {
+                            context.contentResolver.openOutputStream(newDoc.uri, "w")?.use { outStream ->
+                                sourceFile.inputStream().use { inStream ->
+                                    inStream.copyTo(outStream)
+                                }
+                                outStream.flush()
                             }
-                            outStream.flush()
                         }
                         refreshStorageStats()
                         return@withContext newDoc.uri
@@ -195,7 +213,15 @@ class SettingsManager(private val context: Context) {
             val extension = sourceFile.extension.ifBlank { "m4a" }
             val targetFileName = if (preferredName.endsWith(".$extension", ignoreCase = true)) preferredName else "$preferredName.$extension"
             val targetFile = File(sharedDir, targetFileName)
-            sourceFile.copyTo(targetFile, overwrite = true)
+            java.io.FileOutputStream(targetFile).use { outStream ->
+                sourceFile.inputStream().use { inStream ->
+                    inStream.copyTo(outStream)
+                }
+                outStream.flush()
+                try {
+                    outStream.fd.sync()
+                } catch (_: Exception) {}
+            }
             refreshStorageStats()
             Uri.fromFile(targetFile)
         } catch (e: Exception) {

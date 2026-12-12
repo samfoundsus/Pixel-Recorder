@@ -49,7 +49,12 @@ object RecordingShareHelper {
             return@withContext Uri.parse(path)
         }
 
-        val file = File(path)
+        val resolvedPath = if (path.startsWith("file://")) {
+            Uri.parse(path).path ?: path
+        } else {
+            path
+        }
+        val file = File(resolvedPath)
         if (file.exists()) {
             return@withContext try {
                 FileProvider.getUriForFile(

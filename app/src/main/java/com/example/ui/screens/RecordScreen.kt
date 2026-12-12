@@ -471,7 +471,7 @@ fun RecordScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = "Speak into the microphone.\nTranscription will appear here automatically.",
+                                            text = "No transcript available\nOn-device transcription runs after saving.",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
@@ -487,14 +487,6 @@ fun RecordScreen(
                             ) { segment ->
                                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (segment.speaker.isNotBlank()) {
-                                            Text(
-                                                text = segment.speaker,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.tertiary
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
                                         Text(
                                             text = formatDuration(segment.startMs),
                                             style = MaterialTheme.typography.labelSmall,

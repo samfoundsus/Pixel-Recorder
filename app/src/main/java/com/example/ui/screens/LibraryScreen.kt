@@ -199,7 +199,7 @@ fun LibraryScreen(
             },
             text = {
                 Text(
-                    text = "Pixel Recorder saves all voice recordings directly to a folder in your device's shared Internal Storage (such as Documents or Recordings) so your audio files are always user-accessible and easy to manage.",
+                    text = "Recorder saves all voice recordings directly to a folder in your device's shared Internal Storage (such as Documents or Recordings) so your audio files are always user-accessible and easy to manage.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -233,7 +233,7 @@ fun LibraryScreen(
             title = { Text("Microphone permission required") },
             text = {
                 Text(
-                    "Pixel Recorder needs microphone access to capture clear audio and generate live transcripts. You can enable this permission here or in device Settings."
+                    "Recorder needs microphone access to capture clear audio and transcribe recordings. You can enable this permission here or in device Settings."
                 )
             },
             confirmButton = {

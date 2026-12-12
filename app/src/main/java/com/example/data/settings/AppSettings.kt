@@ -17,7 +17,7 @@ enum class AudioFormatOption(
     val isSupported: Boolean,
     val subtitle: String
 ) {
-    M4A("M4A (AAC)", "m4a", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC, true, "Standard Pixel audio format with high compression efficiency"),
+    M4A("M4A (AAC)", "m4a", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC, true, "Standard audio format with high compression efficiency"),
     AAC("AAC", "aac", MediaRecorder.OutputFormat.AAC_ADTS, MediaRecorder.AudioEncoder.AAC, true, "Advanced Audio Coding stream"),
     FLAC("FLAC (Lossless)", "flac", -1, -1, Build.VERSION.SDK_INT >= Build.VERSION_CODES.O, "Free Lossless Audio Codec (API 27+)"),
     MP3("MP3", "mp3", -1, -1, false, "Not natively supported by MediaRecorder encoder on Android")

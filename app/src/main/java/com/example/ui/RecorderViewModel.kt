@@ -206,11 +206,12 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
                 val defaultTitle = "Recording ${dateFormat.format(Date())}"
                 val title = if (!customTitle.isNullOrBlank()) customTitle else defaultTitle
 
-                val formatOpt = settingsManager.audioFormat.value
-                val mimeType = if (output.file.extension.equals("wav", ignoreCase = true)) {
-                    "audio/wav"
-                } else {
-                    "audio/mp4"
+                val mimeType = when (output.file.extension.lowercase(Locale.ROOT)) {
+                    "wav" -> "audio/wav"
+                    "aac" -> "audio/aac"
+                    "flac" -> "audio/flac"
+                    "mp3" -> "audio/mpeg"
+                    else -> "audio/mp4"
                 }
                 val fileSafeTitle = title.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
                 val fileName = "${fileSafeTitle}_${System.currentTimeMillis()}"
@@ -222,7 +223,11 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
                     mimeType = mimeType
                 )
 
-                val permanentPath = userStorageUri?.toString() ?: output.file.absolutePath
+                val permanentPath = when {
+                    userStorageUri == null -> output.file.absolutePath
+                    userStorageUri.scheme == "file" -> userStorageUri.path ?: output.file.absolutePath
+                    else -> userStorageUri.toString()
+                }
 
                 val entity = RecordingEntity(
                     title = title,
@@ -263,7 +268,11 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
         _recordingDetailTab.value = 0
 
         // 2. Immediately reset playback state to match the newly selected recording
-        playerManager.resetForRecording(id, resolvedRecording?.durationMs ?: 0L)
+        playerManager.resetForRecording(
+            recordingId = id,
+            durationMs = resolvedRecording?.durationMs ?: 0L,
+            filePath = resolvedRecording?.filePath
+        )
 
         // 3. Immediately switch screen — guaranteed non-null so detail screen opens on FIRST tap
         _currentScreen.value = AppScreen.PLAYBACK
@@ -278,8 +287,8 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // 5. Asynchronously load and prepare playback for this specific recording
-        playerLoadJob = viewModelScope.launch {
+        // 5. Asynchronously load and prepare playback for this specific recording on IO dispatcher
+        playerLoadJob = viewModelScope.launch(Dispatchers.IO) {
             val targetRecording = resolvedRecording ?: repository.getRecordingById(id).firstOrNull()
             if (targetRecording != null && targetRecording.filePath.isNotBlank()) {
                 if (_selectedRecordingId.value == id) {
@@ -313,14 +322,29 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun togglePlayPauseCurrent() {
-        playerManager.togglePlayPause()
+        if (playerState.value.isPlaying) {
+            playerManager.pause()
+        } else {
+            viewModelScope.launch(Dispatchers.IO) {
+                playerManager.resume()
+            }
+        }
     }
 
     fun playRecordingInline(recording: RecordingEntity) {
-        if (playerState.value.currentRecordingId == recording.id) {
-            playerManager.togglePlayPause()
+        if (playerState.value.currentRecordingId == recording.id && playerState.value.isPlaying) {
+            playerManager.pause()
+        } else if (playerState.value.currentRecordingId == recording.id) {
+            viewModelScope.launch(Dispatchers.IO) {
+                playerManager.loadIfNotLoaded(
+                    recording.id,
+                    recording.filePath,
+                    recording.durationMs,
+                    autoPlay = true
+                )
+            }
         } else {
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
                 if (recording.filePath.isNotBlank()) {
                     playerManager.loadAndPlay(recording.id, recording.filePath, recording.durationMs)
                 }
@@ -450,7 +474,12 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
             val stateFlow = if (filePath.startsWith("content://")) {
                 transcriptionService.transcribeAudioUri(Uri.parse(filePath), targetLang)
             } else {
-                val actualFile = File(filePath)
+                val resolvedPath = if (filePath.startsWith("file://")) {
+                    Uri.parse(filePath).path ?: filePath
+                } else {
+                    filePath
+                }
+                val actualFile = File(resolvedPath)
                 if (!actualFile.exists() || actualFile.length() == 0L) {
                     _transcriptionStates.update {
                         it + (recordingId to TranscriptionState.Error(
@@ -467,15 +496,18 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
                 _transcriptionStates.update { it + (recordingId to state) }
                 when (state) {
                     is TranscriptionState.Success -> {
-                        val newSegments = state.segments.map { seg ->
-                            TranscriptSegment(
-                                speaker = seg.speaker.orEmpty(),
-                                startMs = seg.startMs,
-                                endMs = seg.endMs,
-                                text = seg.text
-                            )
-                        }
-                        val updated = rec.copy(
+                        val newSegments = state.segments
+                            .filter { it.text.isNotBlank() }
+                            .map { seg ->
+                                TranscriptSegment(
+                                    speaker = "",
+                                    startMs = seg.startMs,
+                                    endMs = seg.endMs,
+                                    text = seg.text.trim()
+                                )
+                            }
+                        val latestRec = repository.getRecordingById(recordingId).first() ?: rec
+                        val updated = latestRec.copy(
                             transcriptJson = TranscriptSegment.listToJson(newSegments)
                         )
                         repository.updateRecording(updated)

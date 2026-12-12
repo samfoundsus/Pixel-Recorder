@@ -17,6 +17,7 @@ import com.example.data.settings.SettingsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,6 @@ class AudioRecorderManager(
     private val tag = "AudioRecorderManager"
     private var mediaRecorder: MediaRecorder? = null
     private var currentOutputFile: File? = null
-    private var isFallbackRecorderActive = false
 
     private val _recordingState = MutableStateFlow(ActiveRecordingState())
     val recordingState: StateFlow<ActiveRecordingState> = _recordingState.asStateFlow()
@@ -88,6 +88,11 @@ class AudioRecorderManager(
             return false
         }
 
+        // Ensure any stale recorder instance is fully released before starting a new one
+        if (mediaRecorder != null) {
+            releaseRecorderSafely(stopFirst = true)
+        }
+
         try {
             val recordingsDir = settingsManager.getRecordingsDirectory()
 
@@ -95,8 +100,8 @@ class AudioRecorderManager(
             val ext = formatOpt.extension
             val file = File(recordingsDir, "rec_${System.currentTimeMillis()}.$ext")
             currentOutputFile = file
-            isFallbackRecorderActive = false
 
+            var createdRecorder: MediaRecorder? = null
             try {
                 @Suppress("DEPRECATION")
                 val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -104,6 +109,7 @@ class AudioRecorderManager(
                 } else {
                     MediaRecorder()
                 }
+                createdRecorder = recorder
 
                 val chosenSource = settingsManager.audioSource.value.source
                 val chosenOutputFormat = if (formatOpt.outputFormat != -1) formatOpt.outputFormat else MediaRecorder.OutputFormat.MPEG_4
@@ -134,6 +140,15 @@ class AudioRecorderManager(
                 Log.d(tag, "Hardware MediaRecorder started successfully with format $formatOpt at ${settingsManager.bitrate.value.displayName}")
             } catch (recorderEx: Exception) {
                 Log.e(tag, "Hardware MediaRecorder failed to start: ${recorderEx.message}", recorderEx)
+                try {
+                    createdRecorder?.reset()
+                } catch (_: Exception) {}
+                try {
+                    createdRecorder?.release()
+                } catch (_: Exception) {}
+                mediaRecorder = null
+                file.delete()
+                currentOutputFile = null
                 handleRecorderFailure("Failed to start microphone capture: ${recorderEx.message}")
                 return false
             }
@@ -166,25 +181,42 @@ class AudioRecorderManager(
         }
     }
 
+    private fun releaseRecorderSafely(stopFirst: Boolean) {
+        val recorder = mediaRecorder
+        mediaRecorder = null
+        if (recorder != null) {
+            try {
+                if (stopFirst) {
+                    try {
+                        recorder.stop()
+                    } catch (e: Exception) {
+                        Log.w(tag, "MediaRecorder stop caught (duration may be short): ${e.message}")
+                    }
+                }
+                try {
+                    recorder.reset()
+                } catch (_: Exception) {}
+            } finally {
+                try {
+                    recorder.release()
+                } catch (e: Exception) {
+                    Log.w(tag, "MediaRecorder release error: ${e.message}")
+                }
+            }
+        }
+    }
+
     private fun handleRecorderFailure(reason: String) {
         Log.e(tag, "Recording failed or interrupted: $reason")
         amplitudeJob?.cancel()
         amplitudeJob = null
 
-        try {
-            mediaRecorder?.apply {
-                try { stop() } catch (e: Exception) {}
-                release()
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
-        mediaRecorder = null
+        releaseRecorderSafely(stopFirst = true)
 
         _recordingState.value = _recordingState.value.copy(
             isRecording = false,
             isPaused = false,
-            liveTranscript = "Stopped: $reason"
+            liveTranscript = ""
         )
     }
 
@@ -196,8 +228,7 @@ class AudioRecorderManager(
             }
             pauseTimestampMs = System.currentTimeMillis()
             _recordingState.value = _recordingState.value.copy(
-                isPaused = true,
-                liveTranscript = "Paused"
+                isPaused = true
             )
         } catch (e: Exception) {
             Log.e(tag, "Failed to pause recording: ${e.message}", e)
@@ -215,8 +246,7 @@ class AudioRecorderManager(
                 pausedDurationMs += (System.currentTimeMillis() - pauseTimestampMs)
             }
             _recordingState.value = _recordingState.value.copy(
-                isPaused = false,
-                liveTranscript = ""
+                isPaused = false
             )
         } catch (e: Exception) {
             Log.e(tag, "Failed to resume recording: ${e.message}", e)
@@ -227,45 +257,27 @@ class AudioRecorderManager(
     suspend fun stopRecording(): RecordingOutput? = withContext(Dispatchers.IO) {
         if (!_recordingState.value.isRecording && currentOutputFile == null) return@withContext null
 
-        amplitudeJob?.cancel()
+        // Wait for amplitude polling to stop completely before stopping/releasing MediaRecorder
+        amplitudeJob?.cancelAndJoin()
+        amplitudeJob = null
 
-        try {
-            mediaRecorder?.apply {
-                stop()
-                release()
-            }
-        } catch (e: Exception) {
-            Log.w(tag, "MediaRecorder stop caught (duration may be short): ${e.message}")
-        }
-        mediaRecorder = null
+        releaseRecorderSafely(stopFirst = true)
 
         val duration = max(1000L, _recordingState.value.durationMs)
-        var file = currentOutputFile
+        val file = currentOutputFile
 
-        // If file is missing, empty, or fallback was active, write a guaranteed valid WAV file
-        if (isFallbackRecorderActive || file == null || !file.exists() || file.length() < 100L) {
-            val wavFile = if (file != null && file.extension == "wav") {
-                file
-            } else {
-                File(context.filesDir, "recordings/rec_${System.currentTimeMillis()}.wav")
-            }
-            AudioFileHelper.writeWavFile(
-                wavFile,
-                durationMs = duration,
-                sampleRate = settingsManager.sampleRate.value.rate,
-                baseFreqHz = 280.0
-            )
-            file = wavFile
-        }
-
-        val result = if (file.exists() && file.length() > 0) {
+        val result = if (file != null && file.exists() && file.length() > 0L) {
             RecordingOutput(
                 file = file,
                 durationMs = duration,
                 amplitudes = if (recordedAmplitudes.isNotEmpty()) recordedAmplitudes.toList() else listOf(0.3f, 0.5f, 0.7f, 0.4f),
                 transcriptSegments = transcriptSegments.toList()
             )
-        } else null
+        } else {
+            Log.e(tag, "Recorded file is missing or empty after stop: ${file?.absolutePath}")
+            file?.delete()
+            null
+        }
 
         cleanUp()
         result
@@ -273,15 +285,8 @@ class AudioRecorderManager(
 
     fun cancelRecording() {
         amplitudeJob?.cancel()
-        try {
-            mediaRecorder?.apply {
-                stop()
-                release()
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
-        mediaRecorder = null
+        amplitudeJob = null
+        releaseRecorderSafely(stopFirst = true)
         currentOutputFile?.delete()
         cleanUp()
     }
@@ -289,7 +294,6 @@ class AudioRecorderManager(
     private fun cleanUp() {
         mediaRecorder = null
         currentOutputFile = null
-        isFallbackRecorderActive = false
         amplitudeJob?.cancel()
         amplitudeJob = null
         _recordingState.value = ActiveRecordingState()
@@ -330,7 +334,7 @@ class AudioRecorderManager(
                             Log.w(tag, "Exception polling maxAmplitude: ${e.message}")
                             hasError = true
                         }
-                    } else if (!isFallbackRecorderActive) {
+                    } else {
                         hasError = true
                     }
 

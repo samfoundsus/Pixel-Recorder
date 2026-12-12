@@ -255,5 +255,5 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 fun GreetingPreview() {
-  MyApplicationTheme { Greeting("Pixel Recorder") }
+  MyApplicationTheme { Greeting("Recorder") }
 }

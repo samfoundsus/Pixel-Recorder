@@ -128,7 +128,9 @@ fun PlaybackScreen(
     val dateFormat = remember { SimpleDateFormat("EEEE, MMMM d, yyyy • h:mm a", Locale.getDefault()) }
     val fullDateStr = remember(recording.createdAt) { dateFormat.format(Date(recording.createdAt)) }
 
-    val segments = remember(recording.transcriptJson) { recording.getTranscriptSegments() }
+    val segments = remember(recording.transcriptJson) {
+        recording.getTranscriptSegments().filter { it.text.isNotBlank() }
+    }
     val filteredSegments = remember(segments, transcriptSearchQuery) {
         if (transcriptSearchQuery.isBlank()) segments
         else segments.filter { it.text.contains(transcriptSearchQuery, ignoreCase = true) }
@@ -610,7 +612,7 @@ fun PlaybackScreen(
                                         )
                                         Spacer(modifier = Modifier.height(16.dp))
                                         Text(
-                                            text = "Transcription Failed",
+                                            text = "No transcript available",
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -668,7 +670,7 @@ fun PlaybackScreen(
                                             )
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
-                                                text = "Transcribe this audio locally on your device with ML Kit Speech Recognition.",
+                                                text = "Transcribe this audio locally using on-device speech recognition.",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center,
@@ -808,15 +810,6 @@ fun PlaybackScreen(
                                                         .testTag("transcript_segment_${segment.startMs}")
                                                 ) {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        if (segment.speaker.isNotBlank()) {
-                                                            Text(
-                                                                text = segment.speaker,
-                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-                                                            )
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                        }
-
                                                         Text(
                                                             text = formatDuration(segment.startMs),
                                                             style = MaterialTheme.typography.labelSmall.copy(

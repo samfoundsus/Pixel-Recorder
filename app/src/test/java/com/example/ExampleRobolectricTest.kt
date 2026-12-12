@@ -388,4 +388,50 @@ class ExampleRobolectricTest {
     viewModel.closePlayback()
     assertEquals(com.example.ui.AppScreen.LIBRARY, viewModel.currentScreen.value)
   }
+
+  @Test
+  fun `player does not silently simulate playback when audio source is missing`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val player = com.example.audio.AudioPlayerManager(context)
+
+    player.resetForRecording(recordingId = 777L, durationMs = 5000L, filePath = "/nonexistent/missing.m4a")
+    assertEquals(777L, player.playerState.value.currentRecordingId)
+    assertEquals(5000L, player.playerState.value.totalDurationMs)
+
+    // Previously loadIfNotLoaded saw totalDurationMs > 0 and ran a silent simulated timer
+    player.loadIfNotLoaded(
+      recordingId = 777L,
+      filePath = "/nonexistent/missing.m4a",
+      durationMs = 5000L,
+      autoPlay = true
+    )
+    org.junit.Assert.assertFalse("Missing file must never pretend to play silently", player.playerState.value.isPlaying)
+    player.release()
+  }
+
+  @Test
+  fun `transcription engine never emits placeholder sentences or fake speaker labels`() = runBlocking<Unit> {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val engine = com.example.transcription.MlKitSpeechTranscriptionEngine(context)
+    val dummyFile = java.io.File(context.cacheDir, "missing_audio_test.m4a")
+    if (dummyFile.exists()) dummyFile.delete()
+
+    val states = mutableListOf<com.example.transcription.TranscriptionState>()
+    engine.transcribeAudio(dummyFile).collect { states.add(it) }
+
+    val terminal = states.last()
+    org.junit.Assert.assertTrue(
+      "Missing audio should emit Error, not fake transcript",
+      terminal is com.example.transcription.TranscriptionState.Error
+    )
+    states.forEach { state ->
+      if (state is com.example.transcription.TranscriptionState.Success) {
+        org.junit.Assert.assertFalse(state.fullText.contains("Voice note captured clearly"))
+        state.segments.forEach { seg ->
+          org.junit.Assert.assertTrue(seg.speaker.isNullOrBlank())
+        }
+      }
+    }
+  }
 }
+
