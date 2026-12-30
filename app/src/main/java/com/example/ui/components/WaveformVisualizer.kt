@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -12,7 +13,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,16 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 
 /**
- * Live dynamic waveform during active recording, scrolling horizontally with vibrant Pixel colors.
+ * Live dynamic waveform during active recording with thicker rounded pill bars.
  */
 @Composable
 fun LiveRecordingWaveform(
@@ -65,20 +63,19 @@ fun LiveRecordingWaveform(
             if (width <= 0f || height <= 0f) return@Canvas
             val centerY = height / 2f
 
-            // Baseline guide line
             drawLine(
                 color = onSurfaceVariantColor.copy(alpha = 0.2f),
                 start = Offset(0f, centerY),
                 end = Offset(width, centerY),
-                strokeWidth = 1.5f,
+                strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
-            val barWidth = 4.dp.toPx()
-            val barSpacing = 3.dp.toPx()
+            val barWidth = 6.dp.toPx()
+            val barSpacing = 4.dp.toPx()
             val totalBarStep = barWidth + barSpacing
             val maxBars = (width / totalBarStep).toInt().coerceAtLeast(1)
-            val minBarHeightPx = 6.dp.toPx()
+            val minBarHeightPx = 10.dp.toPx()
             val cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
 
             val ampCount = amplitudes.size
@@ -88,17 +85,16 @@ fun LiveRecordingWaveform(
             for (index in 0 until maxBars) {
                 val x = index * totalBarStep
                 val rawAmp = if (index < padCount) {
-                    0.05f
+                    0.06f
                 } else {
                     val srcIdx = ampOffset + (index - padCount)
-                    if (srcIdx in 0 until ampCount) amplitudes[srcIdx] else 0.05f
+                    if (srcIdx in 0 until ampCount) amplitudes[srcIdx] else 0.06f
                 }
 
-                val amp = if (isPaused) rawAmp * 0.5f else (rawAmp * if (rawAmp < 0.15f) ambientPulse else 1f).coerceIn(0.04f, 1f)
-                val barHeight = max(minBarHeightPx, amp * (height * 0.82f))
+                val amp = if (isPaused) rawAmp * 0.5f else (rawAmp * if (rawAmp < 0.15f) ambientPulse else 1f).coerceIn(0.05f, 1f)
+                val barHeight = max(minBarHeightPx, amp * (height * 0.84f))
                 val top = centerY - barHeight / 2f
 
-                // Pixel multi-color waveform gradient
                 val barColor = when {
                     isPaused -> onSurfaceVariantColor.copy(alpha = 0.4f)
                     index % 7 == 0 -> tertiaryColor
@@ -114,31 +110,30 @@ fun LiveRecordingWaveform(
                 )
             }
 
-            // Signature center record cursor line with soft glow and knob
-            val cursorX = width - (12.dp.toPx())
+            val cursorX = width - 12.dp.toPx()
             drawLine(
                 color = primaryColor,
-                start = Offset(cursorX, 8f),
-                end = Offset(cursorX, height - 8f),
-                strokeWidth = 2.5.dp.toPx(),
+                start = Offset(cursorX, 10.dp.toPx()),
+                end = Offset(cursorX, height - 10.dp.toPx()),
+                strokeWidth = 3.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
             if (!isPaused) {
                 drawCircle(
-                    color = primaryColor.copy(alpha = 0.35f),
-                    radius = (8.dp * ambientPulse).toPx(),
+                    color = primaryColor.copy(alpha = 0.3f),
+                    radius = (10.dp * ambientPulse).toPx(),
                     center = Offset(cursorX, centerY)
                 )
             }
             drawCircle(
                 color = primaryColor,
-                radius = 5.5.dp.toPx(),
+                radius = 6.dp.toPx(),
                 center = Offset(cursorX, centerY)
             )
             drawCircle(
                 color = onPrimaryColor,
-                radius = 2.2.dp.toPx(),
+                radius = 2.5.dp.toPx(),
                 center = Offset(cursorX, centerY)
             )
         }
@@ -146,7 +141,7 @@ fun LiveRecordingWaveform(
 }
 
 /**
- * Interactive scrubbable waveform for playback with played/unplayed segments and scrubber handle.
+ * Interactive seekable waveform for playback with thicker rounded pill bars and expressive cursor.
  */
 @Composable
 fun PlaybackWaveform(
@@ -163,7 +158,7 @@ fun PlaybackWaveform(
 
     val safeAmps: List<Float> = remember(amplitudes) {
         if (amplitudes.isEmpty()) {
-            List(56) { 0.25f }
+            List(48) { 0.25f }
         } else amplitudes
     }
 
@@ -181,7 +176,7 @@ fun PlaybackWaveform(
         pulse
     } else 1.0f
 
-    val barCount = 56
+    val barCount = 48
     val sampled: List<Float> = remember(safeAmps, barCount) { resampleAmplitudes(safeAmps, barCount) }
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -214,17 +209,17 @@ fun PlaybackWaveform(
             val height = size.height
             val centerY = height / 2f
 
-            // Baseline guide
             drawLine(
                 color = onSurfaceVariantColor.copy(alpha = 0.2f),
                 start = Offset(0f, centerY),
                 end = Offset(width, centerY),
-                strokeWidth = 1.dp.toPx()
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round
             )
 
-            val barWidth = 3.5.dp.toPx()
+            val barWidth = 4.5.dp.toPx()
             val availableSpace = width - (barCount * barWidth)
-            val barGap = max(1.5f, availableSpace / (barCount - 1))
+            val barGap = max(2f, availableSpace / (barCount - 1))
 
             val scrubX = (width * progress).coerceIn(0f, width)
 
@@ -234,7 +229,7 @@ fun PlaybackWaveform(
                 val isNearCursor = isPlaying && kotlin.math.abs(x - scrubX) < (barWidth * 3f)
                 val amp = if (isNearCursor) (baseAmp * glowPulse).coerceIn(0.1f, 1.0f) else baseAmp
 
-                val barHeight = max(8.dp.toPx(), amp * (height * 0.76f))
+                val barHeight = max(10.dp.toPx(), amp * (height * 0.78f))
                 val top = centerY - barHeight / 2f
 
                 val isPlayed = (x + barWidth / 2f) <= scrubX
@@ -252,31 +247,29 @@ fun PlaybackWaveform(
                     color = color,
                     topLeft = Offset(x, top),
                     size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 2, barWidth / 2)
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
                 )
             }
 
-            // Scrubber Cursor Line
             drawLine(
                 color = onSurfaceColor,
-                start = Offset(scrubX, 4f),
-                end = Offset(scrubX, height - 4f),
-                strokeWidth = 2.dp.toPx(),
+                start = Offset(scrubX, 8.dp.toPx()),
+                end = Offset(scrubX, height - 8.dp.toPx()),
+                strokeWidth = 2.5.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
-            // Scrubber Handle Knob with ripple glow when playing
             if (isPlaying) {
                 drawCircle(
                     color = primaryColor.copy(alpha = 0.25f),
-                    radius = (8.dp * glowPulse).toPx(),
+                    radius = (9.dp * glowPulse).toPx(),
                     center = Offset(scrubX, centerY)
                 )
             }
 
             drawCircle(
                 color = primaryColor,
-                radius = 6.dp.toPx(),
+                radius = 6.5.dp.toPx(),
                 center = Offset(scrubX, centerY)
             )
             drawCircle(
@@ -289,8 +282,7 @@ fun PlaybackWaveform(
 }
 
 /**
- * Compact mini waveform preview for list items with dynamic Material 3 colors,
- * natural speech envelope variations, and animated wave motion during playback.
+ * Compact rounded mini waveform preview for segmented recording list items.
  */
 @Composable
 fun MiniWaveformPreview(
@@ -299,10 +291,9 @@ fun MiniWaveformPreview(
     barColor: Color = MaterialTheme.colorScheme.primary,
     isPlaying: Boolean = false
 ) {
-    val barCount = 28
+    val barCount = 26
     val safeAmps: List<Float> = remember(amplitudes) {
         if (amplitudes.isEmpty() || amplitudes.all { it <= 0.05f }) {
-            // Generate an authentic speech envelope with realistic vocal variations and pauses
             List(barCount) { i ->
                 val norm = i.toFloat() / barCount
                 val wave1 = kotlin.math.sin(norm * Math.PI.toFloat() * 3.5f) * 0.32f
@@ -322,7 +313,7 @@ fun MiniWaveformPreview(
             initialValue = 0f,
             targetValue = 2f * Math.PI.toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(1100, easing = androidx.compose.animation.core.LinearEasing),
+                animation = tween(1100, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "phase"
@@ -336,7 +327,6 @@ fun MiniWaveformPreview(
         if (width <= 0f || height <= 0f) return@Canvas
         val centerY = height / 2f
 
-        // Subtle baseline center line
         drawLine(
             color = barColor.copy(alpha = if (isPlaying) 0.22f else 0.12f),
             start = Offset(0f, centerY),
@@ -345,8 +335,8 @@ fun MiniWaveformPreview(
             cap = StrokeCap.Round
         )
 
-        val barWidth = 2.5.dp.toPx()
-        val minBarHeightPx = 4.dp.toPx()
+        val barWidth = 3.2.dp.toPx()
+        val minBarHeightPx = 5.dp.toPx()
         val barCornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
         val gap = (width - (barCount * barWidth)) / (barCount - 1).coerceAtLeast(1)
 
@@ -361,7 +351,7 @@ fun MiniWaveformPreview(
             val barHeight = max(minBarHeightPx, amp * (height * 0.85f))
             val top = centerY - barHeight / 2f
 
-            val alpha = if (isPlaying) 0.95f else 0.50f
+            val alpha = if (isPlaying) 0.95f else 0.52f
 
             drawRoundRect(
                 color = barColor.copy(alpha = alpha),

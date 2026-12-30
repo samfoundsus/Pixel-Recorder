@@ -3,8 +3,12 @@ package com.example.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,9 +18,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 enum class ThemeMode {
@@ -36,12 +40,10 @@ val FallbackDarkColorScheme: ColorScheme =
     onPrimaryContainer = PixelRedOnContainer,
     secondary = PixelCoral,
     onSecondary = FallbackDarkBackground,
-    secondaryContainer = Color(0xFF5C1E1B),
-    onSecondaryContainer = Color(0xFFFFDAD4),
+    secondaryContainer = PixelRedContainer,
+    onSecondaryContainer = PixelRedOnContainer,
     tertiary = PixelBlue,
     onTertiary = FallbackDarkBackground,
-    tertiaryContainer = Color(0xFF00497E),
-    onTertiaryContainer = Color(0xFFD1E4FF),
     background = FallbackDarkBackground,
     onBackground = FallbackDarkOnBackground,
     surface = FallbackDarkSurface,
@@ -64,13 +66,11 @@ val FallbackLightColorScheme: ColorScheme =
     primaryContainer = PixelRedLightContainer,
     onPrimaryContainer = PixelRedLightOnContainer,
     secondary = PixelCoral,
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFFDAD4),
-    onSecondaryContainer = Color(0xFF3D0707),
+    onSecondary = PixelRedLightOnPrimary,
+    secondaryContainer = PixelRedLightContainer,
+    onSecondaryContainer = PixelRedLightOnContainer,
     tertiary = PixelBlue,
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD1E4FF),
-    onTertiaryContainer = Color(0xFF001D36),
+    onTertiary = PixelRedLightOnPrimary,
     background = FallbackLightBackground,
     onBackground = FallbackLightOnBackground,
     surface = FallbackLightSurface,
@@ -86,11 +86,20 @@ val FallbackLightColorScheme: ColorScheme =
     outlineVariant = FallbackLightOutlineVariant
   )
 
+val ExpressiveShapes = Shapes(
+  extraSmall = RoundedCornerShape(6.dp),
+  small = RoundedCornerShape(12.dp),
+  medium = RoundedCornerShape(18.dp),
+  large = RoundedCornerShape(24.dp),
+  extraLarge = RoundedCornerShape(32.dp)
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MyApplicationTheme(
   themeMode: ThemeMode? = null,
   darkTheme: Boolean = isSystemInDarkTheme(),
-  // Dynamic color is available on Android 12+
+  // Dynamic color is available on Android 12+ (API 31+)
   dynamicColor: Boolean = true,
   content: @Composable () -> Unit,
 ) {
@@ -126,7 +135,12 @@ fun MyApplicationTheme(
     else -> FallbackLightColorScheme
   }
 
-  MaterialTheme(colorScheme = colorScheme, typography = Typography) {
+  MaterialExpressiveTheme(
+    colorScheme = colorScheme,
+    motionScheme = MotionScheme.expressive(),
+    shapes = ExpressiveShapes,
+    typography = Typography
+  ) {
     CompositionLocalProvider(
       LocalThemeMode provides (themeMode ?: ThemeMode.SYSTEM),
       LocalIsDarkTheme provides isDark
@@ -137,4 +151,3 @@ fun MyApplicationTheme(
     }
   }
 }
-

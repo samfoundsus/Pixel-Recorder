@@ -7,17 +7,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,20 +29,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.math.max
 
 /**
- * Custom Composable component that draws the real-time audio waveform by consuming
- * the amplitude flow directly from the [AudioRecorderManager].
- *
- * Renders an animated, scrolling multi-colored soundwave with a glowing live recording cursor,
- * horizontal baseline guide, and smooth amplitude interpolation.
+ * Real-time expressive audio waveform with thicker, rounded pill bars consuming
+ * the amplitude flow directly from [AudioRecorderManager].
  */
 @Composable
 fun RealtimeAudioWaveform(
     recordingManager: AudioRecorderManager,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
-    barWidth: Dp = 4.dp,
-    barSpacing: Dp = 3.dp,
-    minBarHeight: Dp = 6.dp,
+    barWidth: Dp = 6.dp,
+    barSpacing: Dp = 4.dp,
+    minBarHeight: Dp = 10.dp,
     showCursor: Boolean = true,
     primaryColor: Color = MaterialTheme.colorScheme.primary,
     cursorColor: Color = MaterialTheme.colorScheme.primary,
@@ -71,18 +63,14 @@ fun RealtimeAudioWaveform(
     )
 }
 
-/**
- * Overload of [RealtimeAudioWaveform] that consumes any [Flow] of amplitude lists,
- * enabling flexible consumption from ViewModel StateFlows, Repositories, or Managers.
- */
 @Composable
 fun RealtimeAudioWaveform(
     amplitudeFlow: Flow<List<Float>>,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
-    barWidth: Dp = 4.dp,
-    barSpacing: Dp = 3.dp,
-    minBarHeight: Dp = 6.dp,
+    barWidth: Dp = 6.dp,
+    barSpacing: Dp = 4.dp,
+    minBarHeight: Dp = 10.dp,
     showCursor: Boolean = true,
     primaryColor: Color = MaterialTheme.colorScheme.primary,
     cursorColor: Color = MaterialTheme.colorScheme.primary,
@@ -92,10 +80,8 @@ fun RealtimeAudioWaveform(
         MaterialTheme.colorScheme.primary
     )
 ) {
-    // Consume amplitude flow as Compose state with lifecycle awareness
     val amplitudes by amplitudeFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Ambient pulse effect for live recording head and low-energy baseline bars
     val ambientPulse = if (!isPaused) {
         val infiniteTransition = rememberInfiniteTransition(label = "realtime_waveform_pulse")
         val pulse by infiniteTransition.animateFloat(
@@ -132,12 +118,11 @@ fun RealtimeAudioWaveform(
 
             val centerY = height / 2f
 
-            // Baseline guide line across canvas center
             drawLine(
                 color = onSurfaceVariant.copy(alpha = 0.2f),
                 start = Offset(0f, centerY),
                 end = Offset(width, centerY),
-                strokeWidth = 1.5.dp.toPx(),
+                strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
 
@@ -146,8 +131,7 @@ fun RealtimeAudioWaveform(
             val totalBarStep = barWidthPx + barSpacingPx
             val minBarHeightPx = minBarHeight.toPx()
 
-            // Calculate how many bars fit horizontally on the screen
-            val cursorMargin = if (showCursor) 16.dp.toPx() else 0f
+            val cursorMargin = if (showCursor) 18.dp.toPx() else 0f
             val drawableWidth = width - cursorMargin
             val maxVisibleBars = (drawableWidth / totalBarStep).toInt().coerceAtLeast(1)
 
@@ -155,30 +139,27 @@ fun RealtimeAudioWaveform(
             val padCount = if (ampCount < maxVisibleBars) maxVisibleBars - ampCount else 0
             val ampOffset = if (ampCount >= maxVisibleBars) ampCount - maxVisibleBars else 0
 
-            // Draw each amplitude bar centered vertically without temporary list allocation
             val colorCount = accentColors.size.coerceAtLeast(1)
             for (index in 0 until maxVisibleBars) {
                 val x = index * totalBarStep
                 if (x + barWidthPx > drawableWidth && showCursor) break
 
                 val rawAmp = if (index < padCount) {
-                    0.05f
+                    0.06f
                 } else {
                     val srcIdx = ampOffset + (index - padCount)
-                    if (srcIdx in 0 until ampCount) amplitudes[srcIdx] else 0.05f
+                    if (srcIdx in 0 until ampCount) amplitudes[srcIdx] else 0.06f
                 }
 
                 val amp = if (isPaused) {
                     rawAmp * 0.45f
                 } else {
-                    (rawAmp * if (rawAmp < 0.15f) ambientPulse else 1f).coerceIn(0.04f, 1f)
+                    (rawAmp * if (rawAmp < 0.15f) ambientPulse else 1f).coerceIn(0.05f, 1f)
                 }
 
-                // Vertical symmetric bar around center
-                val barHeight = max(minBarHeightPx, amp * (height * 0.82f))
+                val barHeight = max(minBarHeightPx, amp * (height * 0.84f))
                 val top = centerY - (barHeight / 2f)
 
-                // Multi-color palette assignment
                 val barColor = if (isPaused) {
                     onSurfaceVariant.copy(alpha = 0.4f)
                 } else {
@@ -198,32 +179,28 @@ fun RealtimeAudioWaveform(
                 )
             }
 
-            // Live recording playhead / cursor at the leading edge
             if (showCursor) {
-                val cursorX = width - (10.dp.toPx())
+                val cursorX = width - 10.dp.toPx()
 
-                // Vertical cursor line
                 drawLine(
                     color = cursorColor,
-                    start = Offset(cursorX, 10.dp.toPx()),
-                    end = Offset(cursorX, height - 10.dp.toPx()),
-                    strokeWidth = 2.5.dp.toPx(),
+                    start = Offset(cursorX, 12.dp.toPx()),
+                    end = Offset(cursorX, height - 12.dp.toPx()),
+                    strokeWidth = 3.dp.toPx(),
                     cap = StrokeCap.Round
                 )
 
                 if (!isPaused) {
-                    // Outer glowing pulsing halo
                     drawCircle(
-                        color = cursorColor.copy(alpha = 0.35f),
-                        radius = (9.dp * ambientPulse).toPx(),
+                        color = cursorColor.copy(alpha = 0.3f),
+                        radius = (10.dp * ambientPulse).toPx(),
                         center = Offset(cursorX, centerY)
                     )
                 }
 
-                // Inner solid cursor bead
                 drawCircle(
                     color = cursorColor,
-                    radius = 5.5.dp.toPx(),
+                    radius = 6.dp.toPx(),
                     center = Offset(cursorX, centerY)
                 )
             }

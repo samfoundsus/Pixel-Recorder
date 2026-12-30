@@ -12,11 +12,11 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk = 35
+  compileSdk = 37
 
   defaultConfig {
     applicationId = "com.samfoundsus.voicerecorder"
-    minSdk = 24
+    minSdk = 31
     targetSdk = 34
     versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 3
     versionName = (project.findProperty("appVersionName") as? String) ?: "1.0.3"
@@ -81,7 +81,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }

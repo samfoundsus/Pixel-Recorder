@@ -4,7 +4,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,15 +14,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -36,26 +36,22 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -63,7 +59,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,15 +70,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.settings.AudioFormatOption
 import com.example.data.settings.AudioQuality
@@ -95,7 +88,7 @@ import com.example.data.settings.TranscriptionLanguage
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     settingsManager: SettingsManager,
@@ -107,6 +100,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     // SAF Folder Picker launcher for changing storage location
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -115,7 +109,11 @@ fun SettingsScreen(
         if (uri != null) {
             val success = settingsManager.setStorageTreeUri(uri)
             if (success) {
-                Toast.makeText(context, "Storage location updated to ${settingsManager.formatTreeUriName(uri)}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    "Storage location updated to ${settingsManager.formatTreeUriName(uri)}",
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
                 Toast.makeText(context, "Failed to set storage location", Toast.LENGTH_SHORT).show()
             }
@@ -154,16 +152,15 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = "Settings",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.3).sp
-                        )
+                        style = MaterialTheme.typography.headlineLargeEmphasized
                     )
                 },
                 navigationIcon = {
@@ -182,9 +179,11 @@ fun SettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground
-                )
+                ),
+                scrollBehavior = scrollBehavior
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -193,48 +192,55 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            // 1. Recording Section
+            // 1. Recording Section (5 segmented items)
             item {
                 SettingsSectionHeader(title = "Recording")
             }
             item {
-                SettingsCardGroup {
-                    SettingsPreferenceRow(
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 5,
                         icon = Icons.Outlined.Tune,
                         title = "Audio quality",
                         subtitle = "${audioQuality.displayName} • ${audioQuality.subtitle}",
                         testTag = "setting_audio_quality",
                         onClick = { showQualityDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 1,
+                        count = 5,
                         icon = Icons.Outlined.Audiotrack,
                         title = "Audio format",
                         subtitle = "${audioFormat.displayName} • ${audioFormat.subtitle}",
                         testTag = "setting_audio_format",
                         onClick = { showFormatDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 2,
+                        count = 5,
                         icon = Icons.Outlined.GraphicEq,
                         title = "Sample rate",
                         subtitle = sampleRate.displayName,
                         testTag = "setting_sample_rate",
                         onClick = { showSampleRateDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 3,
+                        count = 5,
                         icon = Icons.Outlined.Radio,
                         title = "Bitrate",
                         subtitle = bitrate.displayName,
                         testTag = "setting_bitrate",
                         onClick = { showBitrateDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 4,
+                        count = 5,
                         icon = Icons.Outlined.Mic,
                         title = "Audio source",
                         subtitle = "${audioSource.displayName} (${audioSource.subtitle})",
@@ -244,22 +250,25 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Transcription Section
+            // 2. Transcription Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 SettingsSectionHeader(title = "Transcription")
             }
             item {
-                SettingsCardGroup {
-                    SettingsPreferenceRow(
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 2,
                         icon = Icons.Outlined.Language,
                         title = "Transcription language",
                         subtitle = transcriptionLanguage.displayName,
                         testTag = "setting_transcription_language",
                         onClick = { showLanguageDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsSwitchRow(
+                    SettingsSegmentedSwitchRow(
+                        index = 1,
+                        count = 2,
                         icon = Icons.Outlined.RecordVoiceOver,
                         title = "Automatic transcription",
                         subtitle = "Transcribe recordings automatically after saving",
@@ -270,80 +279,87 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Playback Section
+            // 3. Playback Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 SettingsSectionHeader(title = "Playback")
             }
             item {
-                SettingsCardGroup {
-                    SettingsPreferenceRow(
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 2,
                         icon = Icons.Outlined.FastForward,
                         title = "Skip forward",
-                        subtitle = "${skipForwardSec} seconds",
+                        subtitle = "$skipForwardSec seconds",
                         testTag = "setting_skip_forward",
                         onClick = { showSkipForwardDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 1,
+                        count = 2,
                         icon = Icons.Outlined.FastRewind,
                         title = "Skip backward",
-                        subtitle = "${skipBackwardSec} seconds",
+                        subtitle = "$skipBackwardSec seconds",
                         testTag = "setting_skip_backward",
                         onClick = { showSkipBackwardDialog = true }
                     )
                 }
             }
 
-            // 4. Appearance Section
+            // 4. Appearance Section (1 segmented item)
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 SettingsSectionHeader(title = "Appearance")
             }
             item {
-                SettingsCardGroup {
-                    SettingsPreferenceRow(
-                        icon = when (activeThemeMode) {
-                            ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
-                            ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                            ThemeMode.DARK -> Icons.Outlined.DarkMode
-                        },
-                        title = "Theme",
-                        subtitle = when (activeThemeMode) {
-                            ThemeMode.SYSTEM -> "System default"
-                            ThemeMode.LIGHT -> "Light"
-                            ThemeMode.DARK -> "Dark"
-                        },
-                        testTag = "setting_theme_mode",
-                        onClick = { showThemeDialog = true }
-                    )
-                }
+                SettingsSegmentedPreferenceRow(
+                    index = 0,
+                    count = 1,
+                    icon = when (activeThemeMode) {
+                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                        ThemeMode.DARK -> Icons.Outlined.DarkMode
+                    },
+                    title = "Theme",
+                    subtitle = when (activeThemeMode) {
+                        ThemeMode.SYSTEM -> "System default"
+                        ThemeMode.LIGHT -> "Light"
+                        ThemeMode.DARK -> "Dark"
+                    },
+                    testTag = "setting_theme_mode",
+                    onClick = { showThemeDialog = true }
+                )
             }
 
-            // 5. Storage Section
+            // 5. Storage Section (4 segmented items)
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 SettingsSectionHeader(title = "Storage")
             }
             item {
-                SettingsCardGroup {
-                    SettingsPreferenceRow(
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 4,
                         icon = Icons.Outlined.Folder,
                         title = "Recording storage location",
                         subtitle = storageStats.storagePath,
                         testTag = "setting_storage_location",
                         onClick = { showStorageLocationDialog = true }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 1,
+                        count = 4,
                         icon = Icons.Outlined.FolderOpen,
                         title = "Change storage location",
                         subtitle = "Select a folder in shared Internal Storage",
                         testTag = "setting_change_storage_location",
                         onClick = { folderPickerLauncher.launch(null) }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 2,
+                        count = 4,
                         icon = Icons.Outlined.Storage,
                         title = "Storage used",
                         subtitle = "${storageStats.formatTotalSize()} (${storageStats.recordingCount} audio files)",
@@ -353,8 +369,9 @@ fun SettingsScreen(
                             Toast.makeText(context, "Storage refreshed", Toast.LENGTH_SHORT).show()
                         }
                     )
-                    SettingsDivider()
-                    SettingsPreferenceRow(
+                    SettingsSegmentedPreferenceRow(
+                        index = 3,
+                        count = 4,
                         icon = Icons.Outlined.CleaningServices,
                         title = "Clear temporary files",
                         subtitle = "Free temporary caches (${storageStats.formatTempSize()})",
@@ -383,7 +400,6 @@ fun SettingsScreen(
 
     // --- Dialogs ---
 
-    // Quality Dialog
     if (showQualityDialog) {
         SingleChoiceDialog(
             title = "Audio quality",
@@ -398,12 +414,11 @@ fun SettingsScreen(
         )
     }
 
-    // Format Dialog
     if (showFormatDialog) {
         val formats = AudioFormatOption.values().toList()
         AlertDialog(
             onDismissRequest = { showFormatDialog = false },
-            title = { Text("Audio format") },
+            title = { Text("Audio format", style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Column {
                     formats.forEach { format ->
@@ -412,12 +427,12 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable(enabled = enabled) {
                                     settingsManager.setAudioFormat(format)
                                     showFormatDialog = false
                                 }
-                                .padding(vertical = 10.dp, horizontal = 4.dp)
+                                .padding(vertical = 8.dp, horizontal = 4.dp)
                         ) {
                             RadioButton(
                                 selected = audioFormat == format,
@@ -430,19 +445,27 @@ fun SettingsScreen(
                                 enabled = enabled,
                                 colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
                                     text = format.displayName + if (!enabled) " (Unavailable on device)" else "",
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = if (audioFormat == format) FontWeight.SemiBold else FontWeight.Normal
-                                    ),
-                                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                    style = if (audioFormat == format) {
+                                        MaterialTheme.typography.bodyLargeEmphasized
+                                    } else {
+                                        MaterialTheme.typography.bodyLarge
+                                    },
+                                    color = if (enabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                    }
                                 )
                                 Text(
                                     text = format.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.8f else 0.4f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                        alpha = if (enabled) 0.85f else 0.4f
+                                    )
                                 )
                             }
                         }
@@ -457,7 +480,6 @@ fun SettingsScreen(
         )
     }
 
-    // Sample Rate Dialog
     if (showSampleRateDialog) {
         SingleChoiceDialog(
             title = "Sample rate",
@@ -472,7 +494,6 @@ fun SettingsScreen(
         )
     }
 
-    // Bitrate Dialog
     if (showBitrateDialog) {
         SingleChoiceDialog(
             title = "Bitrate",
@@ -487,7 +508,6 @@ fun SettingsScreen(
         )
     }
 
-    // Audio Source Dialog
     if (showAudioSourceDialog) {
         SingleChoiceDialog(
             title = "Audio source",
@@ -502,7 +522,6 @@ fun SettingsScreen(
         )
     }
 
-    // Language Dialog
     if (showLanguageDialog) {
         SingleChoiceDialog(
             title = "Transcription language",
@@ -517,7 +536,6 @@ fun SettingsScreen(
         )
     }
 
-    // Skip Forward Dialog
     if (showSkipForwardDialog) {
         val options = listOf(5, 10, 15, 30, 60)
         SingleChoiceDialog(
@@ -533,7 +551,6 @@ fun SettingsScreen(
         )
     }
 
-    // Skip Backward Dialog
     if (showSkipBackwardDialog) {
         val options = listOf(5, 10, 15, 30)
         SingleChoiceDialog(
@@ -549,7 +566,6 @@ fun SettingsScreen(
         )
     }
 
-    // Theme Dialog
     if (showThemeDialog) {
         SingleChoiceDialog(
             title = "Theme",
@@ -570,12 +586,11 @@ fun SettingsScreen(
         )
     }
 
-    // Storage Location Dialog
     if (showStorageLocationDialog) {
         val clipboardManager = LocalClipboardManager.current
         AlertDialog(
             onDismissRequest = { showStorageLocationDialog = false },
-            title = { Text("Recording storage location") },
+            title = { Text("Recording storage location", style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Column {
                     Text(
@@ -585,15 +600,13 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = storageStats.storagePath,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Medium
-                            ),
+                            style = MaterialTheme.typography.bodySmallEmphasized,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -629,11 +642,10 @@ fun SettingsScreen(
         )
     }
 
-    // Clear Cache Confirmation Dialog
     if (showClearCacheConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearCacheConfirmDialog = false },
-            title = { Text("Clear temporary files?") },
+            title = { Text("Clear temporary files?", style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Text(
                     text = "This will remove cached waveform previews and temporary audio buffers (${storageStats.formatTempSize()}). Your saved voice recordings will NOT be deleted.",
@@ -673,98 +685,74 @@ fun SettingsScreen(
 private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp, top = 4.dp)
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp, top = 4.dp)
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SettingsCardGroup(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val containerColor = MaterialTheme.colorScheme.surfaceContainer
-
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor
-        ),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
-}
-
-@Composable
-private fun SettingsPreferenceRow(
+private fun SettingsSegmentedPreferenceRow(
+    index: Int,
+    count: Int,
     icon: ImageVector,
     title: String,
     subtitle: String,
     testTag: String,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val clickableModifier = if (onClick != null) {
-        Modifier.clickable(onClick = onClick)
-    } else Modifier
-
-    val iconBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .then(clickableModifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag(testTag)
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = iconBgColor,
-            modifier = Modifier.size(40.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        leadingContent = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(2.dp))
+        },
+        supportingContent = {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
+        },
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SettingsSwitchRow(
+private fun SettingsSegmentedSwitchRow(
+    index: Int,
+    count: Int,
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -773,54 +761,69 @@ private fun SettingsSwitchRow(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    val iconBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = iconBgColor,
-            modifier = Modifier.size(40.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+    SegmentedListItem(
+        onClick = { onCheckedChange(!checked) },
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        leadingContent = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(2.dp))
+        },
+        supportingContent = {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary
-            ),
-            modifier = Modifier.testTag(testTag)
-        )
-    }
+        },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                thumbContent = {
+                    Icon(
+                        imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                    )
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    checkedIconColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                ),
+                modifier = Modifier.testTag(testTag)
+            )
+        },
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
 @Composable
@@ -834,7 +837,7 @@ private fun <T> SingleChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(title, style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column {
                 options.forEach { option ->
@@ -843,7 +846,7 @@ private fun <T> SingleChoiceDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable { onSelect(option) }
                             .padding(vertical = 8.dp, horizontal = 4.dp)
                     ) {
@@ -855,9 +858,11 @@ private fun <T> SingleChoiceDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = optionLabel(option),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            ),
+                            style = if (isSelected) {
+                                MaterialTheme.typography.bodyLargeEmphasized
+                            } else {
+                                MaterialTheme.typography.bodyLarge
+                            },
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }

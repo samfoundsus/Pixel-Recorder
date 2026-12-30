@@ -3,17 +3,16 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,13 +33,15 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,22 +54,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.model.RecordingEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalSharedTransitionApi::class,
+    ExperimentalMaterial3ExpressiveApi::class
+)
 @Composable
 fun RecordingCard(
     recording: RecordingEntity,
     isPlaying: Boolean,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
+    itemIndex: Int = 0,
+    itemCount: Int = 1,
     onCardClick: () -> Unit,
     onCardLongClick: (() -> Unit)? = null,
     onPlayPauseClick: () -> Unit,
@@ -93,278 +98,262 @@ fun RecordingCard(
         val text = recording.getFullTranscriptText()
         if (text.isNotBlank()) text else "No transcript available"
     }
+    val amplitudes = remember(recording.id, recording.amplitudesJson) {
+        recording.getAmplitudes()
+    }
 
-    val unselectedCardColor = MaterialTheme.colorScheme.surfaceContainer
-    val pillBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val menuBgColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val playButtonCorner by animateDpAsState(
+        targetValue = if (isPlaying && !isSelectionMode) 14.dp else 24.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "inlinePlayShape"
+    )
+    val playButtonShape = RoundedCornerShape(playButtonCorner)
 
     val cardBoundsModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedBounds(
                 sharedContentState = rememberSharedContentState(key = "recording_container_${recording.id}"),
                 animatedVisibilityScope = animatedVisibilityScope,
-                boundsTransform = { _, _ ->
-                    tween(durationMillis = 350, easing = FastOutSlowInEasing)
-                }
+                boundsTransform = { _, _ -> tween(durationMillis = 350) }
             )
         }
     } else Modifier
 
-    Surface(
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedSupportingContentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+    )
+
+    SegmentedListItem(
+        selected = isSelected,
+        onClick = { onCardClick() },
+        onLongClick = {
+            onPausePlayback()
+            onCardLongClick?.invoke()
+        },
+        shapes = ListItemDefaults.segmentedShapes(index = itemIndex, count = itemCount),
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = modifier
             .fillMaxWidth()
             .then(cardBoundsModifier)
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = { onCardClick() },
-                onLongClick = {
-                    onPausePlayback()
-                    onCardLongClick?.invoke()
-                }
-            )
             .testTag("recording_item_card_${recording.id}"),
-        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                else unselectedCardColor,
-        shape = RoundedCornerShape(16.dp),
-        border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        tonalElevation = if (isSelected) 4.dp else 2.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // Header Row: Title and Star / Overflow OR Selection Checkmark
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+        supportingContent = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = recording.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.1.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "$dateStr • $durationStr",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "$dateStr • $durationStr",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        // Category Pill
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(pillBgColor)
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = recording.tag,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                if (isSelectionMode) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else Color.Transparent
-                            )
-                            .border(
-                                width = 2.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                shape = CircleShape
-                            )
-                            .testTag("selection_indicator_${recording.id}"),
-                        contentAlignment = Alignment.Center
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        if (isSelected) {
+                        Text(
+                            text = recording.tag,
+                            style = MaterialTheme.typography.labelSmallEmphasized,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MiniWaveformPreview(
+                        amplitudes = amplitudes,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(28.dp),
+                        barColor = if (isPlaying && !isSelectionMode) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        isPlaying = isPlaying && !isSelectionMode
+                    )
+
+                    Surface(
+                        shape = playButtonShape,
+                        color = if (isPlaying && !isSelectionMode) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(playButtonShape)
+                            .clickable {
+                                if (isSelectionMode) onCardClick() else onPlayPauseClick()
+                            }
+                            .testTag("play_pause_button_${recording.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
+                                imageVector = if (isPlaying && !isSelectionMode) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (isPlaying && !isSelectionMode) "Pause" else "Play",
+                                tint = if (isPlaying && !isSelectionMode) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = transcriptSnippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        trailingContent = {
+            if (isSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary
+                            else Color.Transparent
+                        )
+                        .border(
+                            width = 2.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            shape = CircleShape
+                        )
+                        .testTag("selection_indicator_${recording.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.testTag("favorite_button_${recording.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (recording.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = if (recording.isFavorite) "Starred" else "Not starred",
+                            tint = if (recording.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box {
                         IconButton(
-                            onClick = onToggleFavorite,
-                            modifier = Modifier.size(36.dp).testTag("favorite_button_${recording.id}")
+                            onClick = {
+                                onPausePlayback()
+                                menuExpanded = true
+                            },
+                            modifier = Modifier.testTag("more_button_${recording.id}")
                         ) {
                             Icon(
-                                imageVector = if (recording.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = if (recording.isFavorite) "Starred" else "Not starred",
-                                tint = if (recording.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Box {
-                            IconButton(
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Rename") },
                                 onClick = {
-                                    onPausePlayback()
-                                    menuExpanded = true
+                                    menuExpanded = false
+                                    onRename()
                                 },
-                                modifier = Modifier.size(36.dp).testTag("more_button_${recording.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More options",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                                modifier = Modifier.background(menuBgColor)
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Rename") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onRename()
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Category") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onTagChange()
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Label, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Share audio") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onShareAudio()
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Audiotrack, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    },
-                                    modifier = Modifier.testTag("menu_share_audio_${recording.id}")
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Share transcript") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onShareTranscript()
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    },
-                                    modifier = Modifier.testTag("menu_share_transcript_${recording.id}")
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onDelete()
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                                    }
-                                )
-                            }
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Category") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onTagChange()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Label, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share audio") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onShareAudio()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Audiotrack, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                modifier = Modifier.testTag("menu_share_audio_${recording.id}")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share transcript") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onShareTranscript()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                modifier = Modifier.testTag("menu_share_transcript_${recording.id}")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDelete()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                }
+                            )
                         }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Middle: Mini Waveform & Play Action Row
-            val amplitudes = remember(recording.id, recording.amplitudesJson) {
-                recording.getAmplitudes()
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Mini Waveform
-                MiniWaveformPreview(
-                    amplitudes = amplitudes,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(28.dp)
-                        .padding(end = 12.dp),
-                    barColor = if (isPlaying && !isSelectionMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    isPlaying = isPlaying && !isSelectionMode
-                )
-
-                // Circular Play Button
-                Surface(
-                    shape = CircleShape,
-                    color = if (isSelectionMode) MaterialTheme.colorScheme.surfaceContainerHighest
-                            else if (isPlaying) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            if (isSelectionMode) {
-                                onCardClick()
-                            } else {
-                                onPlayPauseClick()
-                            }
-                        }
-                        .testTag("play_pause_button_${recording.id}")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isPlaying && !isSelectionMode) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying && !isSelectionMode) "Pause" else "Play",
-                            tint = if (isPlaying && !isSelectionMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Bottom: Transcript snippet preview
-            Text(
-                text = transcriptSnippet,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    lineHeight = 16.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
+    ) {
+        Text(
+            text = recording.title,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
