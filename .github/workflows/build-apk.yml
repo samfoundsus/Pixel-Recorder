@@ -22,30 +22,69 @@ jobs:
       - name: Make Gradle executable
         run: chmod +x gradlew
 
-      - name: Restore Consistent Signing Keystore
-        run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            echo "Restoring persistent signing keystore from debug.keystore.base64..."
-            base64 -d debug.keystore.base64 > debug.keystore
-          fi
-
-      - name: Setup Custom Release Keystore (if provided)
-        if: env.RELEASE_KEYSTORE_BASE64 != ''
-        run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.jks"
-          echo "KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> $GITHUB_ENV
+      - name: Validate and Decode Release Keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          MISSING=0
+          for VAR_NAME in RELEASE_KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!VAR_NAME:-}" ]; then
+              echo "::error::Missing required GitHub secret: ${VAR_NAME}"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            echo "Configure the missing repository secrets under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+          KEYSTORE_FILE="${{ runner.temp }}/release.jks"
+          umask 077
+          if ! printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"; then
+            echo "::error::Failed to decode RELEASE_KEYSTORE_BASE64. Ensure the secret contains valid base64."
+            rm -f "$KEYSTORE_FILE"
+            exit 1
+          fi
+
+          if [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "::error::Decoded keystore file is empty. Check RELEASE_KEYSTORE_BASE64."
+            rm -f "$KEYSTORE_FILE"
+            exit 1
+          fi
+
+          if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Decoded keystore could not be opened with STORE_PASSWORD and KEY_ALIAS. Verify RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, and KEY_ALIAS."
+            rm -f "$KEYSTORE_FILE"
+            exit 1
+          fi
+
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "Release keystore restored and verified."
 
       - name: Build Signed Release APK
         run: ./gradlew assembleRelease
         env:
+          KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Recorder-release
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Clean up Decoded Keystore
+        if: always()
+        env:
+          KEYSTORE_PATH: ${{ env.KEYSTORE_PATH }}
+        run: |
+          if [ -n "${KEYSTORE_PATH:-}" ]; then
+            rm -f "$KEYSTORE_PATH"
+          fi
