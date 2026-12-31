@@ -8,9 +8,14 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
@@ -68,6 +75,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,8 +84,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -88,6 +98,7 @@ import androidx.core.content.ContextCompat
 import com.example.audio.PlayerState
 import com.example.data.model.RecordingEntity
 import com.example.ui.RecordingShareHelper
+import com.example.ui.components.ExpressiveConnectedSegment
 import com.example.ui.components.PixelRecordFab
 import com.example.ui.components.RecordingCard
 
@@ -123,6 +134,7 @@ fun LibraryScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -190,10 +202,11 @@ fun LibraryScreen(
     if (showStoragePromptDialog) {
         AlertDialog(
             onDismissRequest = { showStoragePromptDialog = false },
+            shape = RoundedCornerShape(28.dp),
             title = {
                 Text(
                     text = "Select recording folder",
-                    style = MaterialTheme.typography.titleLargeEmphasized
+                    style = MaterialTheme.typography.titleLarge
                 )
             },
             text = {
@@ -206,21 +219,25 @@ fun LibraryScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showStoragePromptDialog = false
                         storageFolderPickerLauncher.launch(null)
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("choose_storage_folder_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("choose_storage_folder_button")
                 ) {
-                    Text("Choose Folder")
+                    Text("Choose folder", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStoragePromptDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -229,25 +246,31 @@ fun LibraryScreen(
     if (showPermissionRationale) {
         AlertDialog(
             onDismissRequest = { showPermissionRationale = false },
-            title = { Text("Microphone permission required", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Microphone permission required", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "Recorder needs microphone access to capture clear audio and transcribe recordings. You can enable this permission here or in device Settings."
+                    "Recorder needs microphone access to capture clear audio and transcribe recordings. You can enable this permission here or in device Settings.",
+                    style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showPermissionRationale = false
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("grant_permission_confirm_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("grant_permission_confirm_button")
                 ) {
-                    Text("Grant Permission")
+                    Text("Grant permission", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
@@ -264,10 +287,10 @@ fun LibraryScreen(
                             }
                         }
                     ) {
-                        Text("App Settings")
+                        Text("App settings", style = MaterialTheme.typography.labelLarge)
                     }
                     TextButton(onClick = { showPermissionRationale = false }) {
-                        Text("Not now")
+                        Text("Not now", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -277,7 +300,8 @@ fun LibraryScreen(
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename recording", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Rename recording", style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(
                     value = renameInputText,
@@ -292,23 +316,27 @@ fun LibraryScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (renameInputText.isNotBlank()) {
                             onRename(target.id, renameInputText)
                         }
                         renameTarget = null
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("confirm_library_rename")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("confirm_library_rename")
                 ) {
-                    Text("Rename")
+                    Text("Rename", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -318,7 +346,8 @@ fun LibraryScreen(
         val tags = listOf("Notes", "Meetings", "Ideas", "Interviews", "Lectures")
         AlertDialog(
             onDismissRequest = { tagTarget = null },
-            title = { Text("Select category", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Select category", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column {
                     tags.forEach { tagOption ->
@@ -326,16 +355,22 @@ fun LibraryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedTagOption = tagOption }
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedTagOption = tagOption
+                                }
                                 .padding(vertical = 4.dp)
                         ) {
                             RadioButton(
                                 selected = selectedTagOption == tagOption,
-                                onClick = { selectedTagOption = tagOption },
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedTagOption = tagOption
+                                },
                                 colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = tagOption, style = MaterialTheme.typography.bodyLarge)
+                            Text(text = tagOption, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -343,20 +378,23 @@ fun LibraryScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTagChange(target.id, selectedTagOption)
                         tagTarget = null
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    ),
+                    modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Apply")
+                    Text("Apply", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { tagTarget = null }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -365,22 +403,24 @@ fun LibraryScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete recording?", style = MaterialTheme.typography.titleLargeEmphasized) },
-            text = { Text("Delete \"${target.title}\"? This cannot be undone.") },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Delete recording?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("Delete \"${target.title}\"? This cannot be undone.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDelete(target.id)
                         deleteTarget = null
                     },
                     modifier = Modifier.testTag("confirm_delete_button")
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -390,11 +430,13 @@ fun LibraryScreen(
         val count = selectedIds.size
         AlertDialog(
             onDismissRequest = { showBulkDeleteDialog = false },
-            title = { Text("Delete $count ${if (count == 1) "recording" else "recordings"}?", style = MaterialTheme.typography.titleLargeEmphasized) },
-            text = { Text("Delete $count selected ${if (count == 1) "recording" else "recordings"}? This cannot be undone.") },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Delete $count ${if (count == 1) "recording" else "recordings"}?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("Delete $count selected ${if (count == 1) "recording" else "recordings"}? This cannot be undone.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onBulkDelete(selectedIds)
                         selectedIds = emptySet()
                         isSelectionMode = false
@@ -402,12 +444,12 @@ fun LibraryScreen(
                     },
                     modifier = Modifier.testTag("confirm_bulk_delete_button")
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBulkDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -582,15 +624,16 @@ fun LibraryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(
                     top = 4.dp,
-                    bottom = if (isSelectionMode) 32.dp else 124.dp
+                    bottom = if (isSelectionMode) 32.dp else 120.dp
                 )
             ) {
                 if (!isSelectionMode) {
@@ -598,7 +641,7 @@ fun LibraryScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 12.dp)
+                                .padding(bottom = 16.dp)
                         ) {
                             // Full-width search bar
                             OutlinedTextField(
@@ -607,7 +650,7 @@ fun LibraryScreen(
                                 placeholder = {
                                     Text(
                                         text = "Search recordings",
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
@@ -616,11 +659,17 @@ fun LibraryScreen(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = "Search",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 },
                                 trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
+                                    AnimatedVisibility(
+                                        visible = searchQuery.isNotEmpty(),
+                                        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                            scaleIn(initialScale = 0.8f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                                        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                            scaleOut(targetScale = 0.8f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
+                                    ) {
                                         IconButton(onClick = { onSearchQueryChange("") }) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
@@ -647,46 +696,25 @@ fun LibraryScreen(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Connected button group for categories
+                            // Connected category toggle group with Dayfall-style spring morphing
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 availableTags.forEachIndexed { index, tag ->
-                                    val isSelected = selectedTag == tag
-                                    val shapes = when {
-                                        availableTags.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
-                                        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        index == availableTags.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                    }
-                                    ToggleButton(
-                                        checked = isSelected,
-                                        onCheckedChange = { onTagSelect(tag) },
-                                        shapes = shapes,
-                                        colors = ToggleButtonDefaults.colors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                        ),
-                                        modifier = Modifier
-                                            .semantics { role = Role.RadioButton }
-                                            .testTag("tag_chip_$tag")
-                                    ) {
-                                        Text(
-                                            text = tag,
-                                            style = if (isSelected) {
-                                                MaterialTheme.typography.labelLargeEmphasized
-                                            } else {
-                                                MaterialTheme.typography.labelLarge
-                                            },
-                                            maxLines = 1
-                                        )
-                                    }
+                                    ExpressiveConnectedSegment(
+                                        label = tag,
+                                        isSelected = selectedTag == tag,
+                                        isFirst = index == 0,
+                                        isLast = index == availableTags.lastIndex,
+                                        horizontalPadding = 16.dp,
+                                        unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        onClick = { onTagSelect(tag) },
+                                        modifier = Modifier.testTag("tag_chip_$tag")
+                                    )
                                 }
                             }
                         }
@@ -770,45 +798,67 @@ fun LibraryScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 72.dp, start = 24.dp, end = 24.dp),
+                                .padding(top = 64.dp, start = 16.dp, end = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Surface(
-                                    shape = RoundedCornerShape(28.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier.size(80.dp)
+                                    modifier = Modifier.size(56.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Default.Mic,
+                                            imageVector = if (searchQuery.isNotEmpty()) Icons.Default.Search else Icons.Default.Mic,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(38.dp)
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(20.dp))
-
-                                Text(
-                                    text = if (searchQuery.isNotEmpty()) "No matching recordings" else "No recordings yet",
-                                    style = MaterialTheme.typography.titleLargeEmphasized,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
 
                                 Text(
                                     text = if (searchQuery.isNotEmpty()) {
-                                        "Try a different keyword or clear your search."
+                                        "No recordings match \"$searchQuery\""
                                     } else {
-                                        "Tap the microphone button below to start your first recording."
+                                        "Your recordings will appear here"
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                Button(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (searchQuery.isNotEmpty()) {
+                                            onSearchQueryChange("")
+                                        } else {
+                                            handleRecordTrigger()
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("empty_state_action_button")
+                                ) {
+                                    Text(
+                                        text = if (searchQuery.isNotEmpty()) "Clear search" else "Start recording",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
                             }
                         }
                     }
@@ -828,6 +878,11 @@ fun LibraryScreen(
                             isSelected = isSelected,
                             itemIndex = index,
                             itemCount = recordings.size,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
+                            ),
                             onCardClick = {
                                 if (isSelectionMode) {
                                     selectedIds = if (isSelected) {

@@ -137,6 +137,7 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     val selectedRecording: StateFlow<RecordingEntity?> = _selectedRecording.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = settingsManager.themeMode
+    val contrastLevel: StateFlow<com.example.ui.theme.ContrastLevel> = settingsManager.contrastLevel
 
     fun setThemeMode(mode: ThemeMode) {
         settingsManager.setThemeMode(mode)

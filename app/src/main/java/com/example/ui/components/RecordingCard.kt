@@ -1,14 +1,17 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
@@ -32,13 +36,13 @@ import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -53,10 +57,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.RecordingEntity
+import com.example.ui.theme.LocalAnimationsEnabled
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,6 +97,10 @@ fun RecordingCard(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val playInteraction = remember { MutableInteractionSource() }
+    val isPlayPressed by playInteraction.collectIsPressedAsState()
 
     val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
     val dateStr = remember(recording.createdAt) { dateFormat.format(Date(recording.createdAt)) }
@@ -102,40 +113,84 @@ fun RecordingCard(
         recording.getAmplitudes()
     }
 
+    val cardInteraction = remember { MutableInteractionSource() }
+    val isCardPressed by cardInteraction.collectIsPressedAsState()
+
     val playButtonCorner by animateDpAsState(
-        targetValue = if (isPlaying && !isSelectionMode) 14.dp else 26.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        targetValue = when {
+            isPlayPressed -> 12.dp
+            isPlaying && !isSelectionMode -> 16.dp
+            else -> 26.dp
+        },
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
         label = "inlinePlayShape"
     )
     val playButtonShape = RoundedCornerShape(playButtonCorner)
 
+    val outerCornerTarget = when {
+        isCardPressed -> 16.dp
+        isSelected -> 28.dp
+        else -> 24.dp
+    }
+    val innerCornerTarget = when {
+        isCardPressed -> 12.dp
+        isSelected -> 20.dp
+        else -> 4.dp
+    }
+    val outerCorner by animateDpAsState(
+        targetValue = outerCornerTarget,
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "cardOuterCorner"
+    )
+    val innerCorner by animateDpAsState(
+        targetValue = innerCornerTarget,
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "cardInnerCorner"
+    )
+    val topCorner = if (itemIndex == 0 || itemCount == 1) outerCorner else innerCorner
+    val bottomCorner = if (itemIndex == itemCount - 1 || itemCount == 1) outerCorner else innerCorner
+    val cardShape = RoundedCornerShape(
+        topStart = topCorner,
+        topEnd = topCorner,
+        bottomStart = bottomCorner,
+        bottomEnd = bottomCorner
+    )
+    val cardShapes = ListItemDefaults.shapes(
+        shape = cardShape,
+        selectedShape = cardShape,
+        pressedShape = RoundedCornerShape(16.dp)
+    )
+
+    val sharedBoundsSpring = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Rect>()
     val cardBoundsModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedBounds(
                 sharedContentState = rememberSharedContentState(key = "recording_container_${recording.id}"),
                 animatedVisibilityScope = animatedVisibilityScope,
-                boundsTransform = { _, _ -> tween(durationMillis = 350) }
+                boundsTransform = { _, _ -> sharedBoundsSpring }
             )
         }
     } else Modifier
 
     val colors = ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        selectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedSupportingContentColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+        selectedSupportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer
     )
 
     SegmentedListItem(
         selected = isSelected,
+        interactionSource = cardInteraction,
         onClick = { onCardClick() },
         onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             onPausePlayback()
             onCardLongClick?.invoke()
         },
-        shapes = ListItemDefaults.segmentedShapes(index = itemIndex, count = itemCount),
+        shapes = cardShapes,
         colors = colors,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = modifier
@@ -150,7 +205,7 @@ fun RecordingCard(
             ) {
                 Text(
                     text = recording.title,
-                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -188,15 +243,25 @@ fun RecordingCard(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
-                            onClick = onToggleFavorite,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleFavorite()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.testTag("favorite_button_${recording.id}")
                         ) {
-                            Icon(
-                                imageVector = if (recording.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = if (recording.isFavorite) "Starred" else "Not starred",
-                                tint = if (recording.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Crossfade(
+                                targetState = recording.isFavorite,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "favoriteIcon"
+                            ) { starred ->
+                                Icon(
+                                    imageVector = if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                    contentDescription = if (starred) "Starred" else "Not starred",
+                                    tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
 
                         Box {
@@ -205,6 +270,7 @@ fun RecordingCard(
                                     onPausePlayback()
                                     menuExpanded = true
                                 },
+                                shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.testTag("more_button_${recording.id}")
                             ) {
                                 Icon(
@@ -218,10 +284,11 @@ fun RecordingCard(
                             DropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
+                                shape = MaterialTheme.shapes.large,
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Rename") },
+                                    text = { Text("Rename", style = MaterialTheme.typography.bodyMedium) },
                                     onClick = {
                                         menuExpanded = false
                                         onRename()
@@ -231,17 +298,17 @@ fun RecordingCard(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Category") },
+                                    text = { Text("Category", style = MaterialTheme.typography.bodyMedium) },
                                     onClick = {
                                         menuExpanded = false
                                         onTagChange()
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Label, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share audio") },
+                                    text = { Text("Share audio", style = MaterialTheme.typography.bodyMedium) },
                                     onClick = {
                                         menuExpanded = false
                                         onShareAudio()
@@ -252,7 +319,7 @@ fun RecordingCard(
                                     modifier = Modifier.testTag("menu_share_audio_${recording.id}")
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share transcript") },
+                                    text = { Text("Share transcript", style = MaterialTheme.typography.bodyMedium) },
                                     onClick = {
                                         menuExpanded = false
                                         onShareTranscript()
@@ -263,13 +330,24 @@ fun RecordingCard(
                                     modifier = Modifier.testTag("menu_share_transcript_${recording.id}")
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                    text = {
+                                        Text(
+                                            text = "Delete",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
                                     onClick = {
                                         menuExpanded = false
                                         onDelete()
                                     },
                                     leadingIcon = {
-                                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 )
                             }
@@ -283,19 +361,19 @@ fun RecordingCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "$dateStr • $durationStr",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(100.dp))
+                        .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = recording.tag,
-                        style = MaterialTheme.typography.labelSmallEmphasized,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -324,29 +402,39 @@ fun RecordingCard(
                 Surface(
                     shape = playButtonShape,
                     color = if (isPlaying && !isSelectionMode) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     },
                     modifier = Modifier
                         .size(52.dp)
                         .clip(playButtonShape)
-                        .clickable {
+                        .clickable(
+                            interactionSource = playInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (isSelectionMode) onCardClick() else onPlayPauseClick()
                         }
                         .testTag("play_pause_button_${recording.id}")
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isPlaying && !isSelectionMode) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying && !isSelectionMode) "Pause" else "Play",
-                            tint = if (isPlaying && !isSelectionMode) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Crossfade(
+                            targetState = isPlaying && !isSelectionMode,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "inlinePlayIcon"
+                        ) { active ->
+                            Icon(
+                                imageVector = if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (active) "Pause" else "Play",
+                                tint = if (active) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }

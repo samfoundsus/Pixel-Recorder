@@ -1,15 +1,20 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +68,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -72,10 +81,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.audio.ActiveRecordingState
 import com.example.audio.AudioRecorderManager
+import com.example.ui.components.ExpressiveConnectedSegment
 import com.example.ui.components.LiveRecordingWaveform
 import com.example.ui.components.RealtimeAudioWaveform
 import com.example.ui.components.formatDuration
 import com.example.ui.components.formatTimer
+import com.example.ui.theme.LocalAnimationsEnabled
 import kotlinx.coroutines.flow.Flow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -93,6 +104,8 @@ fun RecordScreen(
     amplitudeFlow: Flow<List<Float>>? = null,
     onPausePlayback: () -> Unit = {}
 ) {
+    val haptics = LocalHapticFeedback.current
+    val animationsEnabled = LocalAnimationsEnabled.current
     var showDiscardConfirmDialog by remember { mutableStateOf(false) }
     var showSaveNamingDialog by remember { mutableStateOf(false) }
     var customTitleInput by remember { mutableStateOf("") }
@@ -123,19 +136,6 @@ fun RecordScreen(
         }
     }
 
-    val dotAlpha = if (!recordingState.isPaused) {
-        val infiniteTransition = rememberInfiniteTransition(label = "recDot")
-        val alpha by infiniteTransition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 0.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(700, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "dotAlpha"
-        )
-        alpha
-    } else 1.0f
 
     if (showDiscardConfirmDialog) {
         AlertDialog(
@@ -143,18 +143,20 @@ fun RecordScreen(
                 showDiscardConfirmDialog = false
                 onDismissOrCancelDialog()
             },
-            title = { Text("Discard recording?", style = MaterialTheme.typography.titleLargeEmphasized) },
-            text = { Text("This recording and its live transcript will not be saved.") },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Discard recording?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("This recording and its live transcript will not be saved.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showDiscardConfirmDialog = false
                         wasRecordingBeforeDialog = false
                         onDiscard()
                     },
                     modifier = Modifier.testTag("confirm_discard_button")
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                    Text("Discard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -164,7 +166,7 @@ fun RecordScreen(
                         onDismissOrCancelDialog()
                     }
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -176,7 +178,8 @@ fun RecordScreen(
                 showSaveNamingDialog = false
                 onDismissOrCancelDialog()
             },
-            title = { Text("Save recording", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Save recording", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column {
                     Text(
@@ -200,18 +203,21 @@ fun RecordScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showSaveNamingDialog = false
                         wasRecordingBeforeDialog = false
                         onSave(customTitleInput.ifBlank { null })
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("confirm_save_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("confirm_save_button")
                 ) {
-                    Text("Save")
+                    Text("Save", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
@@ -221,7 +227,7 @@ fun RecordScreen(
                         onDismissOrCancelDialog()
                     }
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -262,19 +268,19 @@ fun RecordScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (recordingState.isPaused) MaterialTheme.colorScheme.tertiary
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = dotAlpha)
+                                    if (recordingState.isPaused) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.primary
                                 )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (recordingState.isPaused) "PAUSED" else "RECORDING",
-                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            text = if (recordingState.isPaused) "Paused" else "Recording",
+                            style = MaterialTheme.typography.labelLarge,
                             color = if (recordingState.isPaused) {
-                                MaterialTheme.colorScheme.onTertiaryContainer
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
                                 MaterialTheme.colorScheme.primary
                             }
@@ -316,73 +322,56 @@ fun RecordScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Connected Button Group: Audio vs Transcript
-            val tabColors = ToggleButtonDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            )
+            // Equal-width Dayfall-style connected toggle group: Audio vs Transcript
             Row(
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ToggleButton(
-                    checked = selectedTab == 0,
-                    onCheckedChange = { if (it) onTabSelected(0) },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                    colors = tabColors,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                ExpressiveConnectedSegment(
+                    label = "Audio",
+                    isSelected = selectedTab == 0,
+                    isFirst = true,
+                    isLast = false,
+                    unselectedIcon = Icons.Outlined.GraphicEq,
+                    onClick = { onTabSelected(0) },
                     modifier = Modifier
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
+                        .weight(1f)
                         .testTag("record_tab_audio")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.GraphicEq,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Audio",
-                        style = MaterialTheme.typography.labelLargeEmphasized
-                    )
-                }
+                )
 
-                ToggleButton(
-                    checked = selectedTab == 1,
-                    onCheckedChange = { if (it) onTabSelected(1) },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors = tabColors,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                ExpressiveConnectedSegment(
+                    label = "Transcript",
+                    isSelected = selectedTab == 1,
+                    isFirst = false,
+                    isLast = true,
+                    unselectedIcon = Icons.Outlined.Description,
+                    onClick = { onTabSelected(1) },
                     modifier = Modifier
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
+                        .weight(1f)
                         .testTag("record_tab_transcript")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Transcript",
-                        style = MaterialTheme.typography.labelLargeEmphasized
-                    )
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Center Content: Thick Rounded Waveform vs Live Transcript
-            Box(
+            // Center Content: AnimatedContent switch between Waveform and Live Transcript
+            val panelEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val panelSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(panelEffectsSpec) +
+                        scaleIn(initialScale = 0.96f, animationSpec = panelSpatialSpec)) togetherWith
+                        (fadeOut(panelEffectsSpec) +
+                            scaleOut(targetScale = 0.98f, animationSpec = panelSpatialSpec))
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                if (selectedTab == 0) {
+                    .fillMaxWidth(),
+                label = "recordPanelSwitch"
+            ) { tab ->
+                if (tab == 0) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -553,112 +542,141 @@ fun RecordScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Bottom Actions Bar: Discard, Morphing Pause/Resume, Large Save
+            // Floating toolbar bottom actions: Discard, Morphing Pause/Resume, Primary Save pill
+            val pauseInteraction = remember { MutableInteractionSource() }
+            val isPausePressed by pauseInteraction.collectIsPressedAsState()
             val pauseButtonCorner by animateDpAsState(
-                targetValue = if (recordingState.isPaused) 40.dp else 24.dp,
+                targetValue = when {
+                    isPausePressed -> 12.dp
+                    recordingState.isPaused -> 28.dp
+                    else -> 16.dp
+                },
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "pauseResumeCorner"
+            )
+            val pauseScale by animateFloatAsState(
+                targetValue = if (isPausePressed) 0.94f else 1f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "pauseScale"
             )
             val pauseButtonShape = RoundedCornerShape(pauseButtonCorner)
             val pauseButtonColor = if (recordingState.isPaused) {
                 MaterialTheme.colorScheme.surfaceContainerHighest
             } else {
-                MaterialTheme.colorScheme.secondaryContainer
+                MaterialTheme.colorScheme.primaryContainer
             }
             val pauseIconTint = if (recordingState.isPaused) {
                 MaterialTheme.colorScheme.onSurface
             } else {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onPrimaryContainer
             }
 
-            Row(
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 2.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 28.dp, top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(bottom = 20.dp)
             ) {
-                // Discard Button
-                FilledTonalIconButton(
-                    onClick = {
-                        onPausePlayback()
-                        val wasRecording = recordingState.isRecording && !recordingState.isPaused
-                        wasRecordingBeforeDialog = wasRecording
-                        if (wasRecording) {
-                            onPause()
-                        }
-                        showDiscardConfirmDialog = true
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .testTag("discard_recording_button")
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Discard Recording",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                // Morphing Pause / Resume Button (Circle when paused <-> Rounded Square when recording)
-                Surface(
-                    shape = pauseButtonShape,
-                    color = pauseButtonColor,
-                    tonalElevation = 2.dp,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(pauseButtonShape)
-                        .clickable {
-                            if (recordingState.isPaused) onResume() else onPause()
-                        }
-                        .testTag("pause_resume_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    // Discard Button
+                    FilledTonalIconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPausePlayback()
+                            val wasRecording = recordingState.isRecording && !recordingState.isPaused
+                            wasRecordingBeforeDialog = wasRecording
+                            if (wasRecording) {
+                                onPause()
+                            }
+                            showDiscardConfirmDialog = true
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("discard_recording_button")
+                    ) {
                         Icon(
-                            imageVector = if (recordingState.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                            contentDescription = if (recordingState.isPaused) "Resume" else "Pause",
-                            tint = pauseIconTint,
-                            modifier = Modifier.size(38.dp)
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Discard recording",
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                }
 
-                // Large Save Button
-                Button(
-                    onClick = {
-                        onPausePlayback()
-                        val wasRecording = recordingState.isRecording && !recordingState.isPaused
-                        wasRecordingBeforeDialog = wasRecording
-                        if (wasRecording) {
-                            onPause()
+                    // Morphing Pause / Resume Button (Circle when paused <-> Rounded Square when recording)
+                    Surface(
+                        shape = pauseButtonShape,
+                        color = pauseButtonColor,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .scale(pauseScale)
+                            .clip(pauseButtonShape)
+                            .clickable(
+                                interactionSource = pauseInteraction,
+                                indication = androidx.compose.material3.ripple()
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (recordingState.isPaused) onResume() else onPause()
+                            }
+                            .testTag("pause_resume_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Crossfade(
+                                targetState = recordingState.isPaused,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "pauseResumeIcon"
+                            ) { paused ->
+                                Icon(
+                                    imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                    contentDescription = if (paused) "Resume" else "Pause",
+                                    tint = pauseIconTint,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
                         }
-                        showSaveNamingDialog = true
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .height(64.dp)
-                        .testTag("save_recording_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Save",
-                        style = MaterialTheme.typography.titleMediumEmphasized
-                    )
+                    }
+
+                    // Primary Save pill (48dp high)
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPausePlayback()
+                            val wasRecording = recordingState.isRecording && !recordingState.isPaused
+                            wasRecordingBeforeDialog = wasRecording
+                            if (wasRecording) {
+                                onPause()
+                            }
+                            showSaveNamingDialog = true
+                        },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("save_recording_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Save",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }

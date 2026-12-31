@@ -1,9 +1,15 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,27 +25,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.FastRewind
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Radio
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -70,14 +62,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
 import com.example.data.settings.AudioFormatOption
 import com.example.data.settings.AudioQuality
 import com.example.data.settings.AudioSourceOption
@@ -85,7 +80,12 @@ import com.example.data.settings.BitrateOption
 import com.example.data.settings.SampleRateOption
 import com.example.data.settings.SettingsManager
 import com.example.data.settings.TranscriptionLanguage
+import com.example.ui.components.ExpressiveConnectedSegment
+import com.example.ui.components.ExpressiveLoadingIndicator
+import com.example.ui.theme.ContrastLevel
 import com.example.ui.theme.ThemeMode
+import com.example.update.UpdateCheckResult
+import com.example.update.UpdateChecker
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -98,6 +98,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -132,7 +133,15 @@ fun SettingsScreen(
     val skipBackwardSec by settingsManager.skipBackwardSec.collectAsStateWithLifecycle()
     val storedThemeMode by settingsManager.themeMode.collectAsStateWithLifecycle()
     val activeThemeMode = themeMode ?: storedThemeMode
+    val contrastLevel by settingsManager.contrastLevel.collectAsStateWithLifecycle()
+    val autoCheckUpdates by settingsManager.autoCheckUpdates.collectAsStateWithLifecycle()
     val storageStats by settingsManager.storageStats.collectAsStateWithLifecycle()
+
+    // Update checker UI state
+    val updatesConfigured = remember { UpdateChecker.isConfigured }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf("Check for a newer release") }
+    var availableUpdate by remember { mutableStateOf<UpdateCheckResult.UpdateAvailable?>(null) }
 
     // Dialog state
     var showQualityDialog by remember { mutableStateOf(false) }
@@ -146,6 +155,7 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showStorageLocationDialog by remember { mutableStateOf(false) }
     var showClearCacheConfirmDialog by remember { mutableStateOf(false) }
+    var isLicenseExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         settingsManager.refreshStorageStats()
@@ -201,11 +211,10 @@ fun SettingsScreen(
                 SettingsSectionHeader(title = "Recording")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 5,
-                        icon = Icons.Outlined.Tune,
                         title = "Audio quality",
                         subtitle = "${audioQuality.displayName} • ${audioQuality.subtitle}",
                         testTag = "setting_audio_quality",
@@ -214,7 +223,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 1,
                         count = 5,
-                        icon = Icons.Outlined.Audiotrack,
                         title = "Audio format",
                         subtitle = "${audioFormat.displayName} • ${audioFormat.subtitle}",
                         testTag = "setting_audio_format",
@@ -223,7 +231,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 2,
                         count = 5,
-                        icon = Icons.Outlined.GraphicEq,
                         title = "Sample rate",
                         subtitle = sampleRate.displayName,
                         testTag = "setting_sample_rate",
@@ -232,7 +239,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 3,
                         count = 5,
-                        icon = Icons.Outlined.Radio,
                         title = "Bitrate",
                         subtitle = bitrate.displayName,
                         testTag = "setting_bitrate",
@@ -241,7 +247,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 4,
                         count = 5,
-                        icon = Icons.Outlined.Mic,
                         title = "Audio source",
                         subtitle = "${audioSource.displayName} (${audioSource.subtitle})",
                         testTag = "setting_audio_source",
@@ -252,15 +257,14 @@ fun SettingsScreen(
 
             // 2. Transcription Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 SettingsSectionHeader(title = "Transcription")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
-                        icon = Icons.Outlined.Language,
                         title = "Transcription language",
                         subtitle = transcriptionLanguage.displayName,
                         testTag = "setting_transcription_language",
@@ -269,7 +273,6 @@ fun SettingsScreen(
                     SettingsSegmentedSwitchRow(
                         index = 1,
                         count = 2,
-                        icon = Icons.Outlined.RecordVoiceOver,
                         title = "Automatic transcription",
                         subtitle = "Transcribe recordings automatically after saving",
                         checked = autoTranscriptionEnabled,
@@ -281,15 +284,14 @@ fun SettingsScreen(
 
             // 3. Playback Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 SettingsSectionHeader(title = "Playback")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
-                        icon = Icons.Outlined.FastForward,
                         title = "Skip forward",
                         subtitle = "$skipForwardSec seconds",
                         testTag = "setting_skip_forward",
@@ -298,7 +300,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 1,
                         count = 2,
-                        icon = Icons.Outlined.FastRewind,
                         title = "Skip backward",
                         subtitle = "$skipBackwardSec seconds",
                         testTag = "setting_skip_backward",
@@ -307,42 +308,47 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Appearance Section (1 segmented item)
+            // 4. Appearance Section (Theme + Contrast)
             item {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 SettingsSectionHeader(title = "Appearance")
             }
             item {
-                SettingsSegmentedPreferenceRow(
-                    index = 0,
-                    count = 1,
-                    icon = when (activeThemeMode) {
-                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
-                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
-                        ThemeMode.DARK -> Icons.Outlined.DarkMode
-                    },
-                    title = "Theme",
-                    subtitle = when (activeThemeMode) {
-                        ThemeMode.SYSTEM -> "System default"
-                        ThemeMode.LIGHT -> "Light"
-                        ThemeMode.DARK -> "Dark"
-                    },
-                    testTag = "setting_theme_mode",
-                    onClick = { showThemeDialog = true }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 2,
+                        title = "Theme",
+                        subtitle = when (activeThemeMode) {
+                            ThemeMode.SYSTEM -> "System default"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        },
+                        testTag = "setting_theme_mode",
+                        onClick = { showThemeDialog = true }
+                    )
+                    SettingsSegmentedContrastRow(
+                        index = 1,
+                        count = 2,
+                        selectedLevel = contrastLevel,
+                        onSelect = { level ->
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            settingsManager.setContrastLevel(level)
+                        }
+                    )
+                }
             }
 
             // 5. Storage Section (4 segmented items)
             item {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 SettingsSectionHeader(title = "Storage")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 4,
-                        icon = Icons.Outlined.Folder,
                         title = "Recording storage location",
                         subtitle = storageStats.storagePath,
                         testTag = "setting_storage_location",
@@ -351,7 +357,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 1,
                         count = 4,
-                        icon = Icons.Outlined.FolderOpen,
                         title = "Change storage location",
                         subtitle = "Select a folder in shared Internal Storage",
                         testTag = "setting_change_storage_location",
@@ -360,7 +365,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 2,
                         count = 4,
-                        icon = Icons.Outlined.Storage,
                         title = "Storage used",
                         subtitle = "${storageStats.formatTotalSize()} (${storageStats.recordingCount} audio files)",
                         testTag = "setting_storage_used",
@@ -372,7 +376,6 @@ fun SettingsScreen(
                     SettingsSegmentedPreferenceRow(
                         index = 3,
                         count = 4,
-                        icon = Icons.Outlined.CleaningServices,
                         title = "Clear temporary files",
                         subtitle = "Free temporary caches (${storageStats.formatTempSize()})",
                         testTag = "setting_clear_cache",
@@ -381,16 +384,144 @@ fun SettingsScreen(
                 }
             }
 
+            // 6. Updates Section (only when GITHUB_REPO is configured)
+            if (updatesConfigured) {
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    SettingsSectionHeader(title = "Updates")
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        SegmentedListItem(
+                            onClick = {
+                                if (!isCheckingUpdate) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    isCheckingUpdate = true
+                                    availableUpdate = null
+                                    coroutineScope.launch {
+                                        val result = UpdateChecker.checkLatestRelease()
+                                        settingsManager.markUpdateChecked()
+                                        isCheckingUpdate = false
+                                        when (result) {
+                                            is UpdateCheckResult.UpdateAvailable -> {
+                                                availableUpdate = result
+                                                updateStatusText = "Version ${result.versionName} is available"
+                                            }
+                                            UpdateCheckResult.UpToDate -> {
+                                                updateStatusText = "You're up to date"
+                                            }
+                                            UpdateCheckResult.NotConfigured -> {
+                                                updateStatusText = "Check for a newer release"
+                                            }
+                                            is UpdateCheckResult.Error -> {
+                                                updateStatusText = "Couldn't check right now"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                            colors = ListItemDefaults.segmentedColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                            supportingContent = {
+                                Text(
+                                    text = if (isCheckingUpdate) "Checking…" else updateStatusText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            trailingContent = {
+                                when {
+                                    isCheckingUpdate -> {
+                                        ExpressiveLoadingIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    availableUpdate != null -> {
+                                        TextButton(
+                                            onClick = {
+                                                val url = availableUpdate?.downloadUrl ?: return@TextButton
+                                                try {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                } catch (_: Exception) {}
+                                            },
+                                            modifier = Modifier.testTag("update_download_button")
+                                        ) {
+                                            Text("Update", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                }
+                            },
+                            content = {
+                                Text(
+                                    text = "Check for updates",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("setting_check_updates")
+                        )
+
+                        SettingsSegmentedSwitchRow(
+                            index = 1,
+                            count = 2,
+                            title = "Check automatically",
+                            subtitle = "Check once a day when opening the app",
+                            checked = autoCheckUpdates,
+                            onCheckedChange = { enabled ->
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                settingsManager.setAutoCheckUpdates(enabled)
+                            },
+                            testTag = "setting_auto_check_updates_switch"
+                        )
+                    }
+                }
+            }
+
+            // 7. About Section
             item {
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+                SettingsSectionHeader(title = "About")
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SettingsSegmentedPreferenceRow(
+                        index = 0,
+                        count = 2,
+                        title = "Version",
+                        subtitle = BuildConfig.VERSION_NAME,
+                        testTag = "setting_app_version",
+                        onClick = {}
+                    )
+                    SettingsSegmentedLicenseRow(
+                        index = 1,
+                        count = 2,
+                        expanded = isLicenseExpanded,
+                        onToggle = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isLicenseExpanded = !isLicenseExpanded
+                        }
+                    )
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Recorder • High Fidelity Voice & Transcripts",
+                        text = "Recorder",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -645,7 +776,8 @@ fun SettingsScreen(
     if (showClearCacheConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearCacheConfirmDialog = false },
-            title = { Text("Clear temporary files?", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Clear temporary files?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
                     text = "This will remove cached waveform previews and temporary audio buffers (${storageStats.formatTempSize()}). Your saved voice recordings will NOT be deleted.",
@@ -656,6 +788,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showClearCacheConfirmDialog = false
                         coroutineScope.launch {
                             val freed = settingsManager.clearTemporaryFiles()
@@ -669,12 +802,12 @@ fun SettingsScreen(
                         }
                     }
                 ) {
-                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                    Text("Clear", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearCacheConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -685,9 +818,135 @@ fun SettingsScreen(
 private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmallEmphasized,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp, top = 4.dp)
+        modifier = Modifier.padding(start = 16.dp, bottom = 10.dp, top = 4.dp)
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsSegmentedContrastRow(
+    index: Int,
+    count: Int,
+    selectedLevel: ContrastLevel,
+    onSelect: (ContrastLevel) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val description = when (selectedLevel) {
+        ContrastLevel.DEFAULT -> "Balanced colors and surfaces"
+        ContrastLevel.MEDIUM -> "Stronger text and outlines"
+        ContrastLevel.HIGH -> "Maximum readability and separation"
+    }
+    SegmentedListItem(
+        onClick = {},
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Contrast",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val levels = ContrastLevel.entries
+                    levels.forEachIndexed { levelIdx, level ->
+                        ExpressiveConnectedSegment(
+                            label = level.label,
+                            isSelected = selectedLevel == level,
+                            isFirst = levelIdx == 0,
+                            isLast = levelIdx == levels.lastIndex,
+                            onClick = { onSelect(level) },
+                            horizontalPadding = 8.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("contrast_option_${level.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("setting_contrast_level")
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsSegmentedLicenseRow(
+    index: Int,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val effectsSpring = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spatialSpring = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    SegmentedListItem(
+        onClick = onToggle,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        trailingContent = {
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "Collapse license text" else "Expand license text",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Font licenses",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Google Sans Flex & Roboto Flex (SIL OFL 1.1)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = fadeIn(effectsSpring) + expandVertically(spatialSpring),
+                    exit = fadeOut(effectsSpring) + shrinkVertically(spatialSpring)
+                ) {
+                    Column(modifier = Modifier.padding(top = 12.dp)) {
+                        Text(
+                            text = "This application uses Google Sans Flex (with Roboto Flex as fallback) delivered via Google Fonts. Both typefaces are licensed under the SIL Open Font License, Version 1.1.\n\n" +
+                                "Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the conditions in the SIL Open Font License 1.1 (https://openfontlicense.org).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("setting_font_licenses")
     )
 }
 
@@ -696,7 +955,6 @@ private fun SettingsSectionHeader(title: String) {
 private fun SettingsSegmentedPreferenceRow(
     index: Int,
     count: Int,
-    icon: ImageVector,
     title: String,
     subtitle: String,
     testTag: String,
@@ -711,23 +969,7 @@ private fun SettingsSegmentedPreferenceRow(
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        leadingContent = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        },
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         supportingContent = {
             Text(
                 text = subtitle,
@@ -738,7 +980,7 @@ private fun SettingsSegmentedPreferenceRow(
         content = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLargeEmphasized,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
         },
@@ -753,7 +995,6 @@ private fun SettingsSegmentedPreferenceRow(
 private fun SettingsSegmentedSwitchRow(
     index: Int,
     count: Int,
-    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -761,31 +1002,19 @@ private fun SettingsSegmentedSwitchRow(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
     SegmentedListItem(
-        onClick = { onCheckedChange(!checked) },
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onCheckedChange(!checked)
+        },
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        leadingContent = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        },
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         supportingContent = {
             Text(
                 text = subtitle,
@@ -796,7 +1025,10 @@ private fun SettingsSegmentedSwitchRow(
         trailingContent = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(it)
+                },
                 thumbContent = {
                     Icon(
                         imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
@@ -810,6 +1042,7 @@ private fun SettingsSegmentedSwitchRow(
                     checkedIconColor = MaterialTheme.colorScheme.primary,
                     uncheckedThumbColor = MaterialTheme.colorScheme.outline,
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
                     uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 ),
                 modifier = Modifier.testTag(testTag)
@@ -818,7 +1051,7 @@ private fun SettingsSegmentedSwitchRow(
         content = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLargeEmphasized,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
         },

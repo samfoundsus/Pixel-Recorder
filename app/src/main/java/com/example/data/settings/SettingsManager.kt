@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Environment
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import com.example.BuildConfig
+import com.example.ui.theme.ContrastLevel
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,9 @@ class SettingsManager(private val context: Context) {
         const val SKIP_FORWARD_SEC = "skip_forward_sec"
         const val SKIP_BACKWARD_SEC = "skip_backward_sec"
         const val THEME_MODE = "theme_mode"
+        const val CONTRAST_LEVEL = "contrast_level"
+        const val AUTO_CHECK_UPDATES = "auto_check_updates"
+        const val LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         const val STORAGE_TREE_URI = "storage_tree_uri"
         const val STORAGE_DISPLAY_NAME = "storage_display_name"
     }
@@ -81,6 +86,12 @@ class SettingsManager(private val context: Context) {
 
     private val _themeMode = MutableStateFlow(loadThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _contrastLevel = MutableStateFlow(loadContrastLevel())
+    val contrastLevel: StateFlow<ContrastLevel> = _contrastLevel.asStateFlow()
+
+    private val _autoCheckUpdates = MutableStateFlow(prefs.getBoolean(Keys.AUTO_CHECK_UPDATES, true))
+    val autoCheckUpdates: StateFlow<Boolean> = _autoCheckUpdates.asStateFlow()
 
     private val _storageStats = MutableStateFlow(
         StorageStats(
@@ -305,6 +316,15 @@ class SettingsManager(private val context: Context) {
         }
     }
 
+    private fun loadContrastLevel(): ContrastLevel {
+        val saved = prefs.getString(Keys.CONTRAST_LEVEL, ContrastLevel.DEFAULT.name)
+        return try {
+            ContrastLevel.valueOf(saved ?: ContrastLevel.DEFAULT.name)
+        } catch (e: Exception) {
+            ContrastLevel.DEFAULT
+        }
+    }
+
     fun setAudioQuality(quality: AudioQuality) {
         _audioQuality.value = quality
         prefs.edit().putString(Keys.AUDIO_QUALITY, quality.name).apply()
@@ -383,6 +403,27 @@ class SettingsManager(private val context: Context) {
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         prefs.edit().putString(Keys.THEME_MODE, mode.name).apply()
+    }
+
+    fun setContrastLevel(level: ContrastLevel) {
+        _contrastLevel.value = level
+        prefs.edit().putString(Keys.CONTRAST_LEVEL, level.name).apply()
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        _autoCheckUpdates.value = enabled
+        prefs.edit().putBoolean(Keys.AUTO_CHECK_UPDATES, enabled).apply()
+    }
+
+    fun markUpdateChecked(timestampMs: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(Keys.LAST_UPDATE_CHECK_MS, timestampMs).apply()
+    }
+
+    fun shouldAutoCheckUpdates(nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (BuildConfig.GITHUB_REPO.isBlank() || !_autoCheckUpdates.value) return false
+        val lastCheck = prefs.getLong(Keys.LAST_UPDATE_CHECK_MS, 0L)
+        val dayMs = 24L * 60L * 60L * 1000L
+        return (nowMs - lastCheck) >= dayMs
     }
 
     fun getRecordingsDirectory(): File {

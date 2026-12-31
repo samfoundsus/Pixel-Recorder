@@ -1,11 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,8 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.math.max
 
 /**
- * Real-time expressive audio waveform with thicker, rounded pill bars consuming
- * the amplitude flow directly from [AudioRecorderManager].
+ * Real-time audio waveform driven directly by microphone amplitudes (no decorative looping pulse).
  */
 @Composable
 fun RealtimeAudioWaveform(
@@ -39,15 +32,10 @@ fun RealtimeAudioWaveform(
     isPaused: Boolean = false,
     barWidth: Dp = 6.dp,
     barSpacing: Dp = 4.dp,
-    minBarHeight: Dp = 10.dp,
+    minBarHeight: Dp = 8.dp,
     showCursor: Boolean = true,
     primaryColor: Color = MaterialTheme.colorScheme.primary,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
-    accentColors: List<Color> = listOf(
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.primary
-    )
+    cursorColor: Color = MaterialTheme.colorScheme.primary
 ) {
     RealtimeAudioWaveform(
         amplitudeFlow = recordingManager.amplitudeFlow,
@@ -58,8 +46,7 @@ fun RealtimeAudioWaveform(
         minBarHeight = minBarHeight,
         showCursor = showCursor,
         primaryColor = primaryColor,
-        cursorColor = cursorColor,
-        accentColors = accentColors
+        cursorColor = cursorColor
     )
 }
 
@@ -70,34 +57,12 @@ fun RealtimeAudioWaveform(
     isPaused: Boolean = false,
     barWidth: Dp = 6.dp,
     barSpacing: Dp = 4.dp,
-    minBarHeight: Dp = 10.dp,
+    minBarHeight: Dp = 8.dp,
     showCursor: Boolean = true,
     primaryColor: Color = MaterialTheme.colorScheme.primary,
-    cursorColor: Color = MaterialTheme.colorScheme.primary,
-    accentColors: List<Color> = listOf(
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.primary
-    )
+    cursorColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val amplitudes by amplitudeFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-
-    val ambientPulse = if (!isPaused) {
-        val infiniteTransition = rememberInfiniteTransition(label = "realtime_waveform_pulse")
-        val pulse by infiniteTransition.animateFloat(
-            initialValue = 0.85f,
-            targetValue = 1.15f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "ambient_pulse"
-        )
-        pulse
-    } else {
-        1.0f
-    }
-
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
@@ -139,7 +104,6 @@ fun RealtimeAudioWaveform(
             val padCount = if (ampCount < maxVisibleBars) maxVisibleBars - ampCount else 0
             val ampOffset = if (ampCount >= maxVisibleBars) ampCount - maxVisibleBars else 0
 
-            val colorCount = accentColors.size.coerceAtLeast(1)
             for (index in 0 until maxVisibleBars) {
                 val x = index * totalBarStep
                 if (x + barWidthPx > drawableWidth && showCursor) break
@@ -151,24 +115,14 @@ fun RealtimeAudioWaveform(
                     if (srcIdx in 0 until ampCount) amplitudes[srcIdx] else 0.06f
                 }
 
-                val amp = if (isPaused) {
-                    rawAmp * 0.45f
-                } else {
-                    (rawAmp * if (rawAmp < 0.15f) ambientPulse else 1f).coerceIn(0.05f, 1f)
-                }
-
+                val amp = if (isPaused) rawAmp * 0.45f else rawAmp.coerceIn(0.05f, 1f)
                 val barHeight = max(minBarHeightPx, amp * (height * 0.84f))
                 val top = centerY - (barHeight / 2f)
 
                 val barColor = if (isPaused) {
                     onSurfaceVariant.copy(alpha = 0.4f)
                 } else {
-                    when {
-                        index % 11 == 0 -> accentColors[1 % colorCount]
-                        index % 7 == 0 -> accentColors[2 % colorCount]
-                        index % 5 == 0 -> accentColors[0 % colorCount]
-                        else -> primaryColor
-                    }
+                    primaryColor
                 }
 
                 drawRoundRect(
@@ -181,7 +135,6 @@ fun RealtimeAudioWaveform(
 
             if (showCursor) {
                 val cursorX = width - 10.dp.toPx()
-
                 drawLine(
                     color = cursorColor,
                     start = Offset(cursorX, 12.dp.toPx()),
@@ -189,18 +142,9 @@ fun RealtimeAudioWaveform(
                     strokeWidth = 3.dp.toPx(),
                     cap = StrokeCap.Round
                 )
-
-                if (!isPaused) {
-                    drawCircle(
-                        color = cursorColor.copy(alpha = 0.3f),
-                        radius = (10.dp * ambientPulse).toPx(),
-                        center = Offset(cursorX, centerY)
-                    )
-                }
-
                 drawCircle(
                     color = cursorColor,
-                    radius = 6.dp.toPx(),
+                    radius = 5.5.dp.toPx(),
                     center = Offset(cursorX, centerY)
                 )
             }

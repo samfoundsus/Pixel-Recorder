@@ -4,16 +4,23 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +64,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -66,6 +72,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -75,6 +82,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -84,8 +92,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -99,8 +110,12 @@ import com.example.data.model.TranscriptSegment
 import com.example.transcription.TranscriptionStage
 import com.example.transcription.TranscriptionState
 import com.example.ui.RecordingShareHelper
+import com.example.ui.components.ExpressiveConnectedSegment
+import com.example.ui.components.ExpressiveLoadingIndicator
+import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.PlaybackWaveform
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.LocalAnimationsEnabled
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -134,6 +149,8 @@ fun PlaybackScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val animationsEnabled = LocalAnimationsEnabled.current
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember(recording.title) { mutableStateOf(recording.title) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
@@ -171,8 +188,8 @@ fun PlaybackScreen(
     }
 
     val waveAmplitude by animateFloatAsState(
-        targetValue = if (effectiveIsPlaying) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        targetValue = if (effectiveIsPlaying && animationsEnabled) 1f else 0f,
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.defaultEffectsSpec() else snap(),
         label = "waveAmplitude"
     )
 
@@ -185,7 +202,8 @@ fun PlaybackScreen(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename recording", style = MaterialTheme.typography.titleLargeEmphasized) },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Rename recording", style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -200,22 +218,25 @@ fun PlaybackScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showRenameDialog = false
                         onUpdateTitle(renameText)
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.testTag("confirm_rename_button")
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("confirm_rename_button")
                 ) {
-                    Text("Rename")
+                    Text("Rename", style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
@@ -224,35 +245,36 @@ fun PlaybackScreen(
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("Delete recording?", style = MaterialTheme.typography.titleLargeEmphasized) },
-            text = { Text("Are you sure you want to permanently delete \"${recording.title}\"?") },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text("Delete recording?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("Are you sure you want to permanently delete \"${recording.title}\"?", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showDeleteConfirmDialog = false
                         onDelete()
                     },
                     modifier = Modifier.testTag("confirm_delete_playback_button")
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
             }
         )
     }
 
+    val sharedBoundsSpring = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Rect>()
     val screenBoundsModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedBounds(
                 sharedContentState = rememberSharedContentState(key = "recording_container_${recording.id}"),
                 animatedVisibilityScope = animatedVisibilityScope,
-                boundsTransform = { _, _ ->
-                    tween(durationMillis = 350, easing = FastOutSlowInEasing)
-                }
+                boundsTransform = { _, _ -> sharedBoundsSpring }
             )
         }
     } else Modifier
@@ -424,83 +446,62 @@ fun PlaybackScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Connected Button Group: Audio vs Transcript
-            val tabColors = ToggleButtonDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            )
+            // Equal-width Dayfall-style connected toggle group: Audio vs Transcript
             Row(
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ToggleButton(
-                    checked = selectedTab == 0,
-                    onCheckedChange = {
-                        if (it) {
-                            onPausePlayback()
-                            onTabSelected(0)
-                        }
+                ExpressiveConnectedSegment(
+                    label = "Audio",
+                    isSelected = selectedTab == 0,
+                    isFirst = true,
+                    isLast = false,
+                    unselectedIcon = Icons.Outlined.GraphicEq,
+                    onClick = {
+                        onPausePlayback()
+                        onTabSelected(0)
                     },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                    colors = tabColors,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                     modifier = Modifier
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
+                        .weight(1f)
                         .testTag("playback_tab_audio")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.GraphicEq,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Audio",
-                        style = MaterialTheme.typography.labelLargeEmphasized
-                    )
-                }
+                )
 
-                ToggleButton(
-                    checked = selectedTab == 1,
-                    onCheckedChange = {
-                        if (it) {
-                            onPausePlayback()
-                            onTabSelected(1)
-                        }
+                ExpressiveConnectedSegment(
+                    label = "Transcript",
+                    isSelected = selectedTab == 1,
+                    isFirst = false,
+                    isLast = true,
+                    unselectedIcon = Icons.Outlined.Description,
+                    onClick = {
+                        onPausePlayback()
+                        onTabSelected(1)
                     },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors = tabColors,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                     modifier = Modifier
-                        .height(48.dp)
-                        .semantics { role = Role.RadioButton }
+                        .weight(1f)
                         .testTag("playback_tab_transcript")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Transcript",
-                        style = MaterialTheme.typography.labelLargeEmphasized
-                    )
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Main Content Area
-            Box(
+            // Main Content Area: AnimatedContent switch between Audio and Transcript
+            val panelEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val panelSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(panelEffectsSpec) +
+                        scaleIn(initialScale = 0.96f, animationSpec = panelSpatialSpec)) togetherWith
+                        (fadeOut(panelEffectsSpec) +
+                            scaleOut(targetScale = 0.98f, animationSpec = panelSpatialSpec))
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                if (selectedTab == 0) {
+                    .fillMaxWidth(),
+                label = "playbackPanelSwitch"
+            ) { tab ->
+                if (tab == 0) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -529,15 +530,15 @@ fun PlaybackScreen(
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        // Material 3 Expressive Wavy Progress Indicator
-                        LinearWavyProgressIndicator(
-                            progress = { playbackProgress },
+                        // Material 3 Expressive Wavy Progress Indicator (static when animations off)
+                        ExpressiveWavyLinearProgress(
+                            progress = playbackProgress,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp),
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            amplitude = { waveAmplitude }
+                            amplitude = waveAmplitude
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -583,15 +584,14 @@ fun PlaybackScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(48.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            strokeWidth = 4.dp
+                                        ExpressiveLoadingIndicator(
+                                            modifier = Modifier.size(40.dp),
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Spacer(modifier = Modifier.height(20.dp))
                                         Text(
                                             text = "Transcribing…",
-                                            style = MaterialTheme.typography.titleMediumEmphasized,
+                                            style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
@@ -610,13 +610,12 @@ fun PlaybackScreen(
                                         )
                                         if (transcriptionState.progress > 0f) {
                                             Spacer(modifier = Modifier.height(16.dp))
-                                            LinearWavyProgressIndicator(
-                                                progress = { transcriptionState.progress },
+                                            ExpressiveWavyLinearProgress(
+                                                progress = transcriptionState.progress,
                                                 modifier = Modifier.fillMaxWidth(0.8f),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                amplitude = { 1f },
-                                                wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength
+                                                amplitude = 1f
                                             )
                                         }
                                         if (transcriptionState.partialText.isNotBlank()) {
@@ -628,8 +627,8 @@ fun PlaybackScreen(
                                             ) {
                                                 Column(modifier = Modifier.padding(16.dp)) {
                                                     Text(
-                                                        text = "LIVE SPEECH",
-                                                        style = MaterialTheme.typography.labelSmallEmphasized,
+                                                        text = "Live speech",
+                                                        style = MaterialTheme.typography.labelLarge,
                                                         color = MaterialTheme.colorScheme.primary
                                                     )
                                                     Spacer(modifier = Modifier.height(4.dp))
@@ -902,210 +901,230 @@ fun PlaybackScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Speed selector pill centered above transport button group
+            // Floating toolbar bottom row: Speed pill + ButtonGroup for Rewind, Play/Pause, Forward
             val currentSpeedText = if (playerState.speed % 1f == 0f) {
                 "${playerState.speed.toInt()}x"
             } else {
                 "${playerState.speed}x"
             }
-            Box(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable {
-                            onPausePlayback()
-                            speedMenuExpanded = true
-                        }
-                        .testTag("playback_speed_button")
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .padding(horizontal = 20.dp)
-                    ) {
-                        Text(
-                            text = currentSpeedText,
-                            style = MaterialTheme.typography.labelLargeEmphasized.copy(
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = speedMenuExpanded,
-                    onDismissRequest = { speedMenuExpanded = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    availableSpeeds.forEach { speedVal ->
-                        val label = if (speedVal % 1f == 0f) "${speedVal.toInt()}x" else "${speedVal}x"
-                        val isSelected = abs(playerState.speed - speedVal) < 0.05f
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = label,
-                                    style = if (isSelected) {
-                                        MaterialTheme.typography.bodyLargeEmphasized
-                                    } else {
-                                        MaterialTheme.typography.bodyLarge
-                                    },
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            onClick = {
-                                speedMenuExpanded = false
-                                onSetSpeed(speedVal)
-                            },
-                            trailingIcon = if (isSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else null,
-                            modifier = Modifier.testTag("speed_option_$label")
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Expressive ButtonGroup for Rewind, Play/Pause, Forward
             val playCorner by animateDpAsState(
-                targetValue = if (effectiveIsPlaying) 22.dp else 40.dp,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                targetValue = if (effectiveIsPlaying) 16.dp else 28.dp,
+                animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
                 label = "playbackPlayCorner"
             )
             val replayInteraction = remember { MutableInteractionSource() }
             val playInteraction = remember { MutableInteractionSource() }
             val forwardInteraction = remember { MutableInteractionSource() }
 
-            ButtonGroup(
-                overflowIndicator = { menuState ->
-                    ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
-                },
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 2.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 28.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 20.dp)
             ) {
-                customItem(
-                    buttonGroupContent = {
-                        FilledTonalIconButton(
-                            onClick = onReplay10,
-                            interactionSource = replayInteraction,
-                            shapes = IconButtonDefaults.shapes(),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier
-                                .animateWidth(replayInteraction)
-                                .size(width = 72.dp, height = 64.dp)
-                                .testTag("replay_10_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Replay10,
-                                contentDescription = "Replay 10 seconds",
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text("Replay 10s") },
-                            onClick = {
-                                onReplay10()
-                                state.dismiss()
-                            }
-                        )
-                    }
-                )
-
-                customItem(
-                    buttonGroupContent = {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box {
                         Surface(
-                            onClick = onPlayPause,
-                            interactionSource = playInteraction,
-                            shape = RoundedCornerShape(playCorner),
-                            color = if (effectiveIsPlaying) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            contentColor = if (effectiveIsPlaying) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onPrimary
-                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             modifier = Modifier
-                                .animateWidth(playInteraction)
-                                .size(width = 104.dp, height = 76.dp)
-                                .testTag("main_play_pause_button")
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPausePlayback()
+                                    speedMenuExpanded = true
+                                }
+                                .testTag("playback_speed_button")
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (effectiveIsPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = if (effectiveIsPlaying) "Pause" else "Play",
-                                    modifier = Modifier.size(38.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .padding(horizontal = 14.dp)
+                            ) {
+                                Text(
+                                    text = currentSpeedText,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text(if (effectiveIsPlaying) "Pause" else "Play") },
-                            onClick = {
-                                onPlayPause()
-                                state.dismiss()
-                            }
-                        )
-                    }
-                )
 
-                customItem(
-                    buttonGroupContent = {
-                        FilledTonalIconButton(
-                            onClick = onForward30,
-                            interactionSource = forwardInteraction,
-                            shapes = IconButtonDefaults.shapes(),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier
-                                .animateWidth(forwardInteraction)
-                                .size(width = 72.dp, height = 64.dp)
-                                .testTag("forward_30_button")
+                        DropdownMenu(
+                            expanded = speedMenuExpanded,
+                            onDismissRequest = { speedMenuExpanded = false },
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Forward30,
-                                contentDescription = "Forward 30 seconds",
-                                modifier = Modifier.size(28.dp)
-                            )
+                            availableSpeeds.forEach { speedVal ->
+                                val label = if (speedVal % 1f == 0f) "${speedVal.toInt()}x" else "${speedVal}x"
+                                val isSelected = abs(playerState.speed - speedVal) < 0.05f
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        speedMenuExpanded = false
+                                        onSetSpeed(speedVal)
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    modifier = Modifier.testTag("speed_option_$label")
+                                )
+                            }
                         }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text("Forward 30s") },
-                            onClick = {
-                                onForward30()
-                                state.dismiss()
+                    }
+
+                    ButtonGroup(
+                        overflowIndicator = { menuState ->
+                            ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        customItem(
+                            buttonGroupContent = {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onReplay10()
+                                    },
+                                    interactionSource = replayInteraction,
+                                    shapes = IconButtonDefaults.shapes(),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .animateWidth(replayInteraction)
+                                        .size(width = 52.dp, height = 48.dp)
+                                        .testTag("replay_10_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Replay10,
+                                        contentDescription = "Replay 10 seconds",
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            },
+                            menuContent = { state ->
+                                DropdownMenuItem(
+                                    text = { Text("Replay 10s") },
+                                    onClick = {
+                                        onReplay10()
+                                        state.dismiss()
+                                    }
+                                )
+                            }
+                        )
+
+                        customItem(
+                            buttonGroupContent = {
+                                val isPlayPressed by playInteraction.collectIsPressedAsState()
+                                val playScale by animateFloatAsState(
+                                    targetValue = if (isPlayPressed) 0.94f else 1f,
+                                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                    label = "playbackPlayScale"
+                                )
+                                Surface(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onPlayPause()
+                                    },
+                                    interactionSource = playInteraction,
+                                    shape = RoundedCornerShape(playCorner),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier
+                                        .animateWidth(playInteraction)
+                                        .scale(playScale)
+                                        .size(width = 72.dp, height = 56.dp)
+                                        .testTag("main_play_pause_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Crossfade(
+                                            targetState = effectiveIsPlaying,
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                            label = "playbackPlayIcon"
+                                        ) { playing ->
+                                            Icon(
+                                                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                                contentDescription = if (playing) "Pause" else "Play",
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            menuContent = { state ->
+                                DropdownMenuItem(
+                                    text = { Text(if (effectiveIsPlaying) "Pause" else "Play") },
+                                    onClick = {
+                                        onPlayPause()
+                                        state.dismiss()
+                                    }
+                                )
+                            }
+                        )
+
+                        customItem(
+                            buttonGroupContent = {
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onForward30()
+                                    },
+                                    interactionSource = forwardInteraction,
+                                    shapes = IconButtonDefaults.shapes(),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .animateWidth(forwardInteraction)
+                                        .size(width = 52.dp, height = 48.dp)
+                                        .testTag("forward_30_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Forward30,
+                                        contentDescription = "Forward 30 seconds",
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            },
+                            menuContent = { state ->
+                                DropdownMenuItem(
+                                    text = { Text("Forward 30s") },
+                                    onClick = {
+                                        onForward30()
+                                        state.dismiss()
+                                    }
+                                )
                             }
                         )
                     }
-                )
+                }
             }
         }
     }

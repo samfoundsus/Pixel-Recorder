@@ -5,6 +5,7 @@
     <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.speechrecognition, com.google.mlkit.genai.common" />
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <intent>
