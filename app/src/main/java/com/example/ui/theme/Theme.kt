@@ -7,9 +7,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.util.Log
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -34,12 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import kotlinx.coroutines.CoroutineExceptionHandler
 
 enum class ThemeMode {
   LIGHT,
@@ -285,13 +282,37 @@ fun resolveFallbackColorScheme(isDark: Boolean, contrast: ContrastLevel): ColorS
   }
 
 val ExpressiveShapes = Shapes(
-  extraSmall = RoundedCornerShape(8.dp),
-  small = RoundedCornerShape(12.dp),
-  medium = RoundedCornerShape(16.dp),
-  large = RoundedCornerShape(24.dp),
-  extraLarge = RoundedCornerShape(28.dp)
+  extraSmall = RoundedCornerShape(10.dp),
+  small = RoundedCornerShape(14.dp),
+  medium = RoundedCornerShape(20.dp),
+  large = RoundedCornerShape(28.dp),
+  extraLarge = RoundedCornerShape(32.dp)
 )
 
+/**
+ * Tuned Material 3 Expressive spring motion scheme with lively overshoot for spatial
+ * transforms (corners, scale, bounds, panels) and crisp non-oscillating effects specs.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private object ExpressiveBounceMotionScheme : MotionScheme {
+  override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 0.58f, stiffness = 360f)
+
+  override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 0.50f, stiffness = 620f)
+
+  override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 0.66f, stiffness = 200f)
+
+  override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 1.0f, stiffness = 420f)
+
+  override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 1.0f, stiffness = 900f)
+
+  override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
+    spring(dampingRatio = 1.0f, stiffness = 220f)
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private object SnapMotionScheme : MotionScheme {
@@ -382,16 +403,8 @@ fun MyApplicationTheme(
     applyContrast(base, contrastLevel, isDark)
   }
 
-  // Safe font resolver so unavailable Google Play services / offline fonts never crash or block
-  val safeFontFamilyResolver = remember(context) {
-    val handler = CoroutineExceptionHandler { _, throwable ->
-      Log.w("RecorderFonts", "Downloadable font unavailable, using fallback: ${throwable.message}")
-    }
-    createFontFamilyResolver(context, handler)
-  }
-
   val activeMotionScheme = if (animationsEnabled) {
-    MotionScheme.expressive()
+    ExpressiveBounceMotionScheme
   } else {
     SnapMotionScheme
   }
@@ -406,8 +419,7 @@ fun MyApplicationTheme(
       LocalThemeMode provides (themeMode ?: ThemeMode.SYSTEM),
       LocalIsDarkTheme provides isDark,
       LocalContrastLevel provides contrastLevel,
-      LocalAnimationsEnabled provides animationsEnabled,
-      LocalFontFamilyResolver provides safeFontFamilyResolver
+      LocalAnimationsEnabled provides animationsEnabled
     ) {
       content()
     }

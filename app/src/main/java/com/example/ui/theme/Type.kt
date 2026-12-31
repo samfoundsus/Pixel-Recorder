@@ -3,192 +3,172 @@ package com.example.ui.theme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font as GoogleFontEntry
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val GoogleFontProvider: GoogleFont.Provider = GoogleFont.Provider(
-  providerAuthority = "com.google.android.gms.fonts",
-  providerPackage = "com.google.android.gms",
-  certificates = R.array.com_google_android_gms_fonts_certs
-)
-
-private val PrimaryGoogleFont = GoogleFont("Google Sans Flex")
-private val FallbackGoogleFont = GoogleFont("Roboto Flex")
-private val SansSerifDeviceFont = DeviceFontFamilyName("sans-serif")
-
 /**
- * Single FontFamily chain:
- * Google Sans Flex (400, 500, 600) -> Roboto Flex (400, 500, 600) -> platform SansSerif.
- * Falls back cleanly offline or when Play services lacks the font.
+ * Locally bundled Google Sans Flex typeface (with Roboto Flex fallback family defined separately).
+ * Only FontWeight.Normal is mapped to the single static 400 TTF so Android/Skia can apply
+ * clean optical weight synthesis for SemiBold and Bold headings, buttons, and emphasis.
  */
 val RecorderFontFamily: FontFamily = FontFamily(
-  GoogleFontEntry(googleFont = PrimaryGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.Normal),
-  GoogleFontEntry(googleFont = PrimaryGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.Medium),
-  GoogleFontEntry(googleFont = PrimaryGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.SemiBold),
-  GoogleFontEntry(googleFont = FallbackGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.Normal),
-  GoogleFontEntry(googleFont = FallbackGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.Medium),
-  GoogleFontEntry(googleFont = FallbackGoogleFont, fontProvider = GoogleFontProvider, weight = FontWeight.SemiBold),
-  Font(familyName = SansSerifDeviceFont, weight = FontWeight.Normal),
-  Font(familyName = SansSerifDeviceFont, weight = FontWeight.Medium),
-  Font(familyName = SansSerifDeviceFont, weight = FontWeight.SemiBold)
+  Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal)
+)
+
+val RecorderFallbackFontFamily: FontFamily = FontFamily(
+  Font(resId = R.font.roboto_flex, weight = FontWeight.Normal)
 )
 
 /**
- * Compact Expressive typography scale:
- * - Large top bar title: 30sp weight 500
- * - Section headers: 13sp weight 500
- * - Titles: 16sp weight 500
- * - Body & supporting: 14sp weight 400
- * - Buttons, chips & tabs: 13sp weight 500
- * - Captions: 12sp weight 400 (minimum anywhere)
- * - No weight > 600, no wide letter spacing.
+ * Expressive Material 3 typography scale:
+ * - Bold, tight-tracked display & headline sizes for punchy hero titles (36sp)
+ * - Crisp SemiBold titles, section headers, and pill/toggle labels
+ * - Airy Regular body & supporting copy for strong visual contrast
+ * - Minimum 12sp everywhere for readability
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val Typography = Typography(
   displayLarge = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 48.sp,
-    lineHeight = 56.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 54.sp,
+    lineHeight = 60.sp,
+    letterSpacing = (-0.5).sp
   ),
   displayLargeEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 48.sp,
-    lineHeight = 56.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Bold,
+    fontSize = 54.sp,
+    lineHeight = 60.sp,
+    letterSpacing = (-0.75).sp
   ),
   displayMedium = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 40.sp,
-    lineHeight = 48.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 44.sp,
+    lineHeight = 50.sp,
+    letterSpacing = (-0.4).sp
   ),
   displayMediumEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 40.sp,
-    lineHeight = 48.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Bold,
+    fontSize = 44.sp,
+    lineHeight = 50.sp,
+    letterSpacing = (-0.5).sp
   ),
   displaySmall = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 34.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 36.sp,
     lineHeight = 42.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.3).sp
   ),
   displaySmallEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 34.sp,
+    fontWeight = FontWeight.Bold,
+    fontSize = 36.sp,
     lineHeight = 42.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.4).sp
   ),
   headlineLarge = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 32.sp,
-    lineHeight = 38.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 36.sp,
+    lineHeight = 42.sp,
+    letterSpacing = (-0.5).sp
   ),
   headlineLargeEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 32.sp,
-    lineHeight = 38.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Bold,
+    fontSize = 36.sp,
+    lineHeight = 42.sp,
+    letterSpacing = (-0.6).sp
   ),
   headlineMedium = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 24.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 26.sp,
     lineHeight = 32.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.25).sp
   ),
   headlineMediumEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 24.sp,
+    fontWeight = FontWeight.Bold,
+    fontSize = 26.sp,
     lineHeight = 32.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.3).sp
   ),
   headlineSmall = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 20.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 22.sp,
     lineHeight = 28.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.2).sp
   ),
   headlineSmallEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 20.sp,
+    fontWeight = FontWeight.Bold,
+    fontSize = 22.sp,
     lineHeight = 28.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.25).sp
   ),
   titleLarge = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 18.sp,
-    lineHeight = 24.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 20.sp,
+    lineHeight = 26.sp,
+    letterSpacing = (-0.2).sp
   ),
   titleLargeEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 18.sp,
-    lineHeight = 24.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Bold,
+    fontSize = 20.sp,
+    lineHeight = 26.sp,
+    letterSpacing = (-0.25).sp
   ),
   titleMedium = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 16.sp,
     lineHeight = 22.sp,
-    letterSpacing = 0.sp
+    letterSpacing = (-0.1).sp
   ),
   titleMediumEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
-    letterSpacing = 0.sp
+    fontWeight = FontWeight.Bold,
+    fontSize = 17.sp,
+    lineHeight = 23.sp,
+    letterSpacing = (-0.15).sp
   ),
   titleSmall = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 14.sp,
-    lineHeight = 20.sp,
-    letterSpacing = 0.sp
-  ),
-  titleSmallEmphasized = TextStyle(
-    fontFamily = RecorderFontFamily,
     fontWeight = FontWeight.SemiBold,
     fontSize = 14.sp,
     lineHeight = 20.sp,
-    letterSpacing = 0.sp
+    letterSpacing = 0.1.sp
+  ),
+  titleSmallEmphasized = TextStyle(
+    fontFamily = RecorderFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
+    letterSpacing = 0.05.sp
   ),
   bodyLarge = TextStyle(
     fontFamily = RecorderFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 14.sp,
-    lineHeight = 20.sp,
+    fontSize = 15.sp,
+    lineHeight = 22.sp,
     letterSpacing = 0.sp
   ),
   bodyLargeEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 14.sp,
-    lineHeight = 20.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 15.sp,
+    lineHeight = 22.sp,
     letterSpacing = 0.sp
   ),
   bodyMedium = TextStyle(
@@ -200,7 +180,7 @@ val Typography = Typography(
   ),
   bodyMediumEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 14.sp,
     lineHeight = 20.sp,
     letterSpacing = 0.sp
@@ -209,19 +189,19 @@ val Typography = Typography(
     fontFamily = RecorderFontFamily,
     fontWeight = FontWeight.Normal,
     fontSize = 12.sp,
-    lineHeight = 16.sp,
+    lineHeight = 17.sp,
     letterSpacing = 0.sp
   ),
   labelLarge = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 14.sp,
     lineHeight = 20.sp,
     letterSpacing = 0.sp
   ),
   labelLargeEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.SemiBold,
+    fontWeight = FontWeight.Bold,
     fontSize = 14.sp,
     lineHeight = 20.sp,
     letterSpacing = 0.sp
@@ -231,27 +211,27 @@ val Typography = Typography(
     fontWeight = FontWeight.Normal,
     fontSize = 12.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.sp
+    letterSpacing = 0.1.sp
   ),
   labelMediumEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 12.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.sp
+    letterSpacing = 0.1.sp
   ),
   labelSmall = TextStyle(
     fontFamily = RecorderFontFamily,
     fontWeight = FontWeight.Normal,
     fontSize = 12.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.sp
+    letterSpacing = 0.1.sp
   ),
   labelSmallEmphasized = TextStyle(
     fontFamily = RecorderFontFamily,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 12.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.sp
+    letterSpacing = 0.1.sp
   )
 )

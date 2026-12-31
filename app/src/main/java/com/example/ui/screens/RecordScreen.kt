@@ -143,7 +143,7 @@ fun RecordScreen(
                 showDiscardConfirmDialog = false
                 onDismissOrCancelDialog()
             },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Discard recording?", style = MaterialTheme.typography.titleLarge) },
             text = { Text("This recording and its live transcript will not be saved.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
@@ -178,7 +178,7 @@ fun RecordScreen(
                 showSaveNamingDialog = false
                 onDismissOrCancelDialog()
             },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Save recording", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column {
@@ -325,7 +325,7 @@ fun RecordScreen(
             // Equal-width Dayfall-style connected toggle group: Audio vs Transcript
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ExpressiveConnectedSegment(
@@ -547,15 +547,15 @@ fun RecordScreen(
             val isPausePressed by pauseInteraction.collectIsPressedAsState()
             val pauseButtonCorner by animateDpAsState(
                 targetValue = when {
-                    isPausePressed -> 12.dp
+                    isPausePressed -> 10.dp
                     recordingState.isPaused -> 28.dp
-                    else -> 16.dp
+                    else -> 14.dp
                 },
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "pauseResumeCorner"
             )
             val pauseScale by animateFloatAsState(
-                targetValue = if (isPausePressed) 0.94f else 1f,
+                targetValue = if (isPausePressed) 0.90f else 1f,
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "pauseScale"
             )

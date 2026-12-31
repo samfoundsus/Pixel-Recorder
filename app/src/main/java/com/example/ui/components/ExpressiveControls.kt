@@ -68,8 +68,8 @@ fun ExpressiveConnectedSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     unselectedIcon: ImageVector? = null,
-    height: Dp = 42.dp,
-    horizontalPadding: Dp = 10.dp,
+    height: Dp = 46.dp,
+    horizontalPadding: Dp = 12.dp,
     maxLines: Int = 1,
     unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh
 ) {
@@ -82,22 +82,22 @@ fun ExpressiveConnectedSegment(
     val sizeSpring = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
 
     val startTarget = when {
-        isSelected -> 24.dp
         isPressed -> 12.dp
-        isFirst -> 22.dp
-        else -> 6.dp
+        isSelected -> 26.dp
+        isFirst -> 26.dp
+        else -> 5.dp
     }
     val endTarget = when {
-        isSelected -> 24.dp
         isPressed -> 12.dp
-        isLast -> 22.dp
-        else -> 6.dp
+        isSelected -> 26.dp
+        isLast -> 26.dp
+        else -> 5.dp
     }
 
     val startCorner by animateDpAsState(targetValue = startTarget, animationSpec = spatialSpring, label = "segStart")
     val endCorner by animateDpAsState(targetValue = endTarget, animationSpec = spatialSpring, label = "segEnd")
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.93f else 1f,
         animationSpec = scaleSpring,
         label = "segScale"
     )
@@ -131,7 +131,7 @@ fun ExpressiveConnectedSegment(
             }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {

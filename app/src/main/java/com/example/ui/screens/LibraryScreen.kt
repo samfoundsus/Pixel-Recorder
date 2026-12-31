@@ -202,7 +202,7 @@ fun LibraryScreen(
     if (showStoragePromptDialog) {
         AlertDialog(
             onDismissRequest = { showStoragePromptDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = {
                 Text(
                     text = "Select recording folder",
@@ -246,7 +246,7 @@ fun LibraryScreen(
     if (showPermissionRationale) {
         AlertDialog(
             onDismissRequest = { showPermissionRationale = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Microphone permission required", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -300,7 +300,7 @@ fun LibraryScreen(
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Rename recording", style = MaterialTheme.typography.titleLarge) },
             text = {
                 OutlinedTextField(
@@ -346,7 +346,7 @@ fun LibraryScreen(
         val tags = listOf("Notes", "Meetings", "Ideas", "Interviews", "Lectures")
         AlertDialog(
             onDismissRequest = { tagTarget = null },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Select category", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column {
@@ -403,7 +403,7 @@ fun LibraryScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Delete recording?", style = MaterialTheme.typography.titleLarge) },
             text = { Text("Delete \"${target.title}\"? This cannot be undone.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
@@ -430,7 +430,7 @@ fun LibraryScreen(
         val count = selectedIds.size
         AlertDialog(
             onDismissRequest = { showBulkDeleteDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Delete $count ${if (count == 1) "recording" else "recordings"}?", style = MaterialTheme.typography.titleLarge) },
             text = { Text("Delete $count selected ${if (count == 1) "recording" else "recordings"}? This cannot be undone.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
@@ -630,10 +630,10 @@ fun LibraryScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 contentPadding = PaddingValues(
-                    top = 4.dp,
-                    bottom = if (isSelectionMode) 32.dp else 120.dp
+                    top = 8.dp,
+                    bottom = if (isSelectionMode) 32.dp else 124.dp
                 )
             ) {
                 if (!isSelectionMode) {
@@ -641,7 +641,7 @@ fun LibraryScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 16.dp)
+                                .padding(bottom = 20.dp)
                         ) {
                             // Full-width search bar
                             OutlinedTextField(
@@ -694,14 +694,14 @@ fun LibraryScreen(
                                     .testTag("library_search_input")
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             // Connected category toggle group with Dayfall-style spring morphing
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 availableTags.forEachIndexed { index, tag ->

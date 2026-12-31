@@ -449,7 +449,7 @@ fun PlaybackScreen(
             // Equal-width Dayfall-style connected toggle group: Audio vs Transcript
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ExpressiveConnectedSegment(
@@ -483,7 +483,7 @@ fun PlaybackScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Main Content Area: AnimatedContent switch between Audio and Transcript
             val panelEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -961,7 +961,7 @@ fun PlaybackScreen(
                         DropdownMenu(
                             expanded = speedMenuExpanded,
                             onDismissRequest = { speedMenuExpanded = false },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(24.dp),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             availableSpeeds.forEach { speedVal ->
@@ -1043,7 +1043,7 @@ fun PlaybackScreen(
                             buttonGroupContent = {
                                 val isPlayPressed by playInteraction.collectIsPressedAsState()
                                 val playScale by animateFloatAsState(
-                                    targetValue = if (isPlayPressed) 0.94f else 1f,
+                                    targetValue = if (isPlayPressed) 0.90f else 1f,
                                     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                                     label = "playbackPlayScale"
                                 )

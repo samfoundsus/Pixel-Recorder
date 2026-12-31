@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -118,23 +120,28 @@ fun RecordingCard(
 
     val playButtonCorner by animateDpAsState(
         targetValue = when {
-            isPlayPressed -> 12.dp
-            isPlaying && !isSelectionMode -> 16.dp
-            else -> 26.dp
+            isPlayPressed -> 10.dp
+            isPlaying && !isSelectionMode -> 14.dp
+            else -> 28.dp
         },
         animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
         label = "inlinePlayShape"
     )
+    val playButtonScale by animateFloatAsState(
+        targetValue = if (isPlayPressed) 0.90f else 1f,
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "inlinePlayScale"
+    )
     val playButtonShape = RoundedCornerShape(playButtonCorner)
 
     val outerCornerTarget = when {
-        isCardPressed -> 16.dp
-        isSelected -> 28.dp
-        else -> 24.dp
+        isCardPressed -> 14.dp
+        isSelected -> 30.dp
+        else -> 28.dp
     }
     val innerCornerTarget = when {
         isCardPressed -> 12.dp
-        isSelected -> 20.dp
+        isSelected -> 22.dp
         else -> 4.dp
     }
     val outerCorner by animateDpAsState(
@@ -147,6 +154,11 @@ fun RecordingCard(
         animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
         label = "cardInnerCorner"
     )
+    val cardScale by animateFloatAsState(
+        targetValue = if (isCardPressed) 0.975f else 1f,
+        animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
+        label = "cardScale"
+    )
     val topCorner = if (itemIndex == 0 || itemCount == 1) outerCorner else innerCorner
     val bottomCorner = if (itemIndex == itemCount - 1 || itemCount == 1) outerCorner else innerCorner
     val cardShape = RoundedCornerShape(
@@ -158,7 +170,7 @@ fun RecordingCard(
     val cardShapes = ListItemDefaults.shapes(
         shape = cardShape,
         selectedShape = cardShape,
-        pressedShape = RoundedCornerShape(16.dp)
+        pressedShape = RoundedCornerShape(14.dp)
     )
 
     val sharedBoundsSpring = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Rect>()
@@ -192,9 +204,10 @@ fun RecordingCard(
         },
         shapes = cardShapes,
         colors = colors,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         modifier = modifier
             .fillMaxWidth()
+            .scale(cardScale)
             .then(cardBoundsModifier)
             .testTag("recording_item_card_${recording.id}")
     ) {
@@ -407,7 +420,8 @@ fun RecordingCard(
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     },
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(54.dp)
+                        .scale(playButtonScale)
                         .clip(playButtonShape)
                         .clickable(
                             interactionSource = playInteraction,

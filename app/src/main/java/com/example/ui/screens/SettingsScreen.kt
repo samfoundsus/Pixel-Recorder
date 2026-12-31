@@ -211,7 +211,7 @@ fun SettingsScreen(
                 SettingsSectionHeader(title = "Recording")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 5,
@@ -257,11 +257,11 @@ fun SettingsScreen(
 
             // 2. Transcription Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 SettingsSectionHeader(title = "Transcription")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
@@ -284,11 +284,11 @@ fun SettingsScreen(
 
             // 3. Playback Section (2 segmented items)
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 SettingsSectionHeader(title = "Playback")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
@@ -310,11 +310,11 @@ fun SettingsScreen(
 
             // 4. Appearance Section (Theme + Contrast)
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 SettingsSectionHeader(title = "Appearance")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
@@ -341,11 +341,11 @@ fun SettingsScreen(
 
             // 5. Storage Section (4 segmented items)
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 SettingsSectionHeader(title = "Storage")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 4,
@@ -387,11 +387,11 @@ fun SettingsScreen(
             // 6. Updates Section (only when GITHUB_REPO is configured)
             if (updatesConfigured) {
                 item {
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
                     SettingsSectionHeader(title = "Updates")
                 }
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SegmentedListItem(
                             onClick = {
                                 if (!isCheckingUpdate) {
@@ -420,7 +420,7 @@ fun SettingsScreen(
                                     }
                                 }
                             },
-                            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                            shapes = expressiveGroupShapes(index = 0, count = 2),
                             colors = ListItemDefaults.segmentedColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -487,11 +487,11 @@ fun SettingsScreen(
 
             // 7. About Section
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 SettingsSectionHeader(title = "About")
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     SettingsSegmentedPreferenceRow(
                         index = 0,
                         count = 2,
@@ -513,7 +513,7 @@ fun SettingsScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
@@ -776,7 +776,7 @@ fun SettingsScreen(
     if (showClearCacheConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearCacheConfirmDialog = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(32.dp),
             title = { Text("Clear temporary files?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -840,15 +840,15 @@ private fun SettingsSegmentedContrastRow(
     }
     SegmentedListItem(
         onClick = {},
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        shapes = expressiveGroupShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "Contrast",
@@ -863,7 +863,7 @@ private fun SettingsSegmentedContrastRow(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val levels = ContrastLevel.entries
@@ -902,13 +902,13 @@ private fun SettingsSegmentedLicenseRow(
     val spatialSpring = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     SegmentedListItem(
         onClick = onToggle,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        shapes = expressiveGroupShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         trailingContent = {
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -935,7 +935,7 @@ private fun SettingsSegmentedLicenseRow(
                 ) {
                     Column(modifier = Modifier.padding(top = 12.dp)) {
                         Text(
-                            text = "This application uses Google Sans Flex (with Roboto Flex as fallback) delivered via Google Fonts. Both typefaces are licensed under the SIL Open Font License, Version 1.1.\n\n" +
+                            text = "This application bundles Google Sans Flex (with Roboto Flex as fallback). Both typefaces are licensed under the SIL Open Font License, Version 1.1.\n\n" +
                                 "Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the conditions in the SIL Open Font License 1.1 (https://openfontlicense.org).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -963,13 +963,13 @@ private fun SettingsSegmentedPreferenceRow(
 ) {
     SegmentedListItem(
         onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        shapes = expressiveGroupShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         supportingContent = {
             Text(
                 text = subtitle,
@@ -1008,13 +1008,13 @@ private fun SettingsSegmentedSwitchRow(
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onCheckedChange(!checked)
         },
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        shapes = expressiveGroupShapes(index = index, count = count),
         colors = ListItemDefaults.segmentedColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
             supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         supportingContent = {
             Text(
                 text = subtitle,
@@ -1058,6 +1058,19 @@ private fun SettingsSegmentedSwitchRow(
         modifier = modifier.fillMaxWidth()
     )
 }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun expressiveGroupShapes(index: Int, count: Int) = ListItemDefaults.shapes(
+    shape = RoundedCornerShape(
+        topStart = if (index == 0 || count == 1) 28.dp else 4.dp,
+        topEnd = if (index == 0 || count == 1) 28.dp else 4.dp,
+        bottomStart = if (index == count - 1 || count == 1) 28.dp else 4.dp,
+        bottomEnd = if (index == count - 1 || count == 1) 28.dp else 4.dp
+    ),
+    selectedShape = RoundedCornerShape(28.dp),
+    pressedShape = RoundedCornerShape(14.dp)
+)
 
 @Composable
 private fun <T> SingleChoiceDialog(

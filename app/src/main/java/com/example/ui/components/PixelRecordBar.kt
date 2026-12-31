@@ -46,12 +46,12 @@ fun PixelRecordFab(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 18.dp else 32.dp,
+        targetValue = if (isPressed) 14.dp else 32.dp,
         animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
         label = "recordFabCorner"
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1.0f,
+        targetValue = if (isPressed) 0.90f else 1.0f,
         animationSpec = if (animationsEnabled) MaterialTheme.motionScheme.fastSpatialSpec() else snap(),
         label = "recordFabScale"
     )
