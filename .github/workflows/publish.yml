@@ -51,15 +51,36 @@ jobs:
         run: |
           set -euo pipefail
 
-          LAST_TAG=""
-          if LATEST_OUT=$(gh release view --json tagName -q .tagName 2>/dev/null); then
-            LAST_TAG="$LATEST_OUT"
-          fi
+          # Inspect all release tags (plus git tags) case-insensitively and pick the highest semver
+          # so tags like "V1.0.5" never fall back to an existing older tag like "v1.0.2".
+          BEST_MAJOR=-1
+          BEST_MINOR=-1
+          BEST_PATCH=-1
 
-          if [[ "$LAST_TAG" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            MAJOR="${BASH_REMATCH[1]}"
-            MINOR="${BASH_REMATCH[2]}"
-            PATCH="${BASH_REMATCH[3]}"
+          ALL_TAGS=$(
+            {
+              gh release list --limit 100 --json tagName -q '.[].tagName' 2>/dev/null || true
+              git tag -l 2>/dev/null || true
+            } | sort -u
+          )
+
+          while IFS= read -r TAG; do
+            if [[ "$TAG" =~ ^[vV]?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              M="${BASH_REMATCH[1]}"
+              N="${BASH_REMATCH[2]}"
+              P="${BASH_REMATCH[3]}"
+              if (( M > BEST_MAJOR || (M == BEST_MAJOR && N > BEST_MINOR) || (M == BEST_MAJOR && N == BEST_MINOR && P > BEST_PATCH) )); then
+                BEST_MAJOR="$M"
+                BEST_MINOR="$N"
+                BEST_PATCH="$P"
+              fi
+            fi
+          done <<< "$ALL_TAGS"
+
+          if (( BEST_MAJOR >= 0 )); then
+            MAJOR="$BEST_MAJOR"
+            MINOR="$BEST_MINOR"
+            PATCH="$BEST_PATCH"
             case "$BUMP" in
               major)
                 MAJOR=$((MAJOR + 1))
@@ -84,6 +105,7 @@ jobs:
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "tag_name=v${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Highest existing semver: ${BEST_MAJOR}.${BEST_MINOR}.${BEST_PATCH}"
           echo "Next release: v${VERSION_NAME} (versionCode=${VERSION_CODE})"
 
       - name: Validate and decode release keystore
@@ -183,6 +205,13 @@ jobs:
             echo "- **APK:** \`$(basename "$OUT_APK")\`"
             echo "- **SHA-256:** \`${APK_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.apk_name }}
+          path: ${{ steps.apk.outputs.apk_path }}
+          retention-days: 30
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
